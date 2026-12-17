@@ -15,6 +15,7 @@ from . import config as configuration
 from . import duel, limits, ppo, storage
 from .compute import Compute, pick
 from .config import Config
+from .live import Broadcast
 from .model import Actor, Critic
 from .rollout import Chooser, assign_old_seats, chooser, play, summarize
 
@@ -109,7 +110,9 @@ class Trainer:
         rate = selfplay.old_table_rate if old else 0.0
         seats = assign_old_seats(self.rng, count, rate, selfplay.old_seats)
         tables = env.Tables(self.rng.integers(0, 2**63, count).tolist(), single, self.threads)
-        steps = play(tables, chooser(self.actor, self.compute), old, seats)
+        live = Broadcast(self.run, self.progress.iteration + 1, stage, seats)
+        steps = play(tables, chooser(self.actor, self.compute), old, seats, live.update)
+        live.finish(tables)
         played = time.perf_counter()
         hands = [hand for step in steps for hand in step.hands]
         stats = summarize(hands)

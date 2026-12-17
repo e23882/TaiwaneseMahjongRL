@@ -1,4 +1,5 @@
 *.pyd
+trainer/*.old
 .venv/
 __pycache__/
 checkpoints/

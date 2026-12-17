@@ -1,5 +1,7 @@
 """訓練程式。需要先執行 python build_env.py。"""
 
+import json
+import time
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -10,8 +12,9 @@ import pytest
 import torch
 
 from mahjong_rl import config, duel, examiners, ppo, storage
-from mahjong_rl.compute import Compute, rest_seconds
+from mahjong_rl.compute import Compute, Rest, rest_seconds
 from mahjong_rl.evaluate import pending
+from mahjong_rl.live import Broadcast
 from mahjong_rl.model import Actor, Critic
 from mahjong_rl.rollout import Hand, Step, assign_old_seats, chooser, play
 from mahjong_rl.serve import answer
@@ -147,6 +150,14 @@ def test_schedule():
     assert rest_seconds(0.8, 80) == pytest.approx(0.2)
 
 
+def test_short_rests_add_up_without_oversleeping():
+    rest, start = Rest(), time.perf_counter()
+    for _ in range(100):
+        rest.add(0.002)
+    # 逐次睡會花 1.5 秒以上；最多只該多睡一次的誤差
+    assert 0.15 < time.perf_counter() - start < 0.3
+
+
 def test_pending_prefers_new_versions(tmp_path: Path):
     for name in ("0000001", "0000002"):
         storage.save(tmp_path / "snapshots" / f"{name}.pt", {})
@@ -161,6 +172,26 @@ def test_config_rejects_mistakes():
         assert old in text
         with pytest.raises(ValueError):
             config.parse(text.replace(old, new))
+
+
+def test_live_tables_are_written_only_when_watched(tmp_path):
+    tables = env.Tables([1, 2], False, 1)
+    live = Broadcast(tmp_path, 7, "match", np.zeros((2, 4), bool))
+    live.update(tables)
+    assert not (tmp_path / "live.json").exists()
+    (tmp_path / "WATCHING").touch()
+    tables.step(tables.greedy_actions())
+    live.next_at = 0.0
+    live.update(tables)
+    data = json.loads((tmp_path / "live.json").read_text("utf-8"))
+    assert (data["iteration"], data["phase"], len(data["tables"])) == (7, "play", 2)
+    done, *_, actions, previous = data["tables"][0]
+    assert (done, len(actions), previous) == (False, 1, None)
+    while len(tables):
+        tables.step(tables.greedy_actions())
+    live.finish(tables)
+    data = json.loads((tmp_path / "live.json").read_text("utf-8"))
+    assert data["phase"] == "learn" and all(table[0] for table in data["tables"])
 
 
 def test_playground_gets_a_legal_move_or_the_reason(tmp_path):

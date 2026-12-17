@@ -32,7 +32,11 @@ pub struct Training {
     pub evals: Vec<Value>,
 }
 
+/// 訓練資料夾；測試時可用環境變數 `MAHJONG_RUN` 指到別處。
 pub fn folder() -> PathBuf {
+    if let Some(run) = std::env::var_os("MAHJONG_RUN") {
+        return run.into();
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../runs/main")
 }
 

@@ -135,13 +135,7 @@ impl ResultView {
         let result: &HandResult = played.last().result().expect("對局必定打完");
         let rules = played.before.rules;
         Self {
-            outcome: match result.outcome {
-                Outcome::SelfDraw => "自摸",
-                Outcome::Discard => "放銃",
-                Outcome::RobKan => "搶槓",
-                Outcome::SevenFlowers => "七搶一",
-                Outcome::Exhausted => "流局",
-            },
+            outcome: outcome_label(result.outcome as u8),
             winner: result.winner,
             payer: result.payer,
             tile: result.tile,
@@ -162,6 +156,12 @@ impl ResultView {
             match_aborted: played.after().aborted(),
         }
     }
+}
+
+/// 結果種類的名稱，順序與 `Outcome` 相同。
+pub fn outcome_label(outcome: u8) -> &'static str {
+    const LABELS: [&str; 5] = ["自摸", "放銃", "搶槓", "七搶一", "流局"];
+    LABELS.get(outcome as usize).copied().unwrap_or("未知")
 }
 
 /// `viewer` 有值時，牌局結束前只含該座位看得到的內容。

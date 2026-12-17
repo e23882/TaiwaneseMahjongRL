@@ -16,6 +16,7 @@ button, input, select {
   border: 1px solid var(--edge); border-radius: 6px; padding: 4px 12px;
 }
 a { color: var(--accent); }
+.links { display: flex; align-items: center; gap: 16px; }
 button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; }

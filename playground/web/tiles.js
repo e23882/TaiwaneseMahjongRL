@@ -51,7 +51,8 @@ function sticks(rank) {
 const text = (char, y, size, color) =>
   `<text x="15" y="${y}" font-size="${size}" fill="${color}" text-anchor="middle" font-weight="700">${char}</text>`;
 
-function face(tile) {
+/** 牌面的 SVG 內容，畫布為 30×40。 */
+export function face(tile) {
   const rank = tile % 9;
   if (tile < 9) return text(NUMBERS[rank], 17, 15, INK) + text("萬", 35, 15, RED);
   if (tile < 18) return dots(rank);

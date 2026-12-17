@@ -2,6 +2,7 @@
 use crate::rig;
 use mahjong_engine::bots::greedy;
 use mahjong_engine::claims::Action;
+use mahjong_engine::features::action_from_index;
 use mahjong_engine::game::Game;
 use mahjong_engine::match_state::Match;
 use mahjong_engine::rules::Rules;
@@ -25,6 +26,22 @@ pub struct Played {
 }
 
 impl Played {
+    /// 由發牌種子與動作編號重現一局；可以還沒打完。
+    pub fn resume(before: Match, deal_seed: u64, actions: &[usize]) -> Result<Self, String> {
+        let mut played = Self {
+            before,
+            start: before.deal(deal_seed),
+            steps: Vec::with_capacity(actions.len()),
+        };
+        for &index in actions {
+            let action = action_from_index(played.last(), index)
+                .ok_or("紀錄與目前的規則不符，無法重現牌局")?;
+            let game = played.last().apply(action)?;
+            played.steps.push((action, game));
+        }
+        Ok(played)
+    }
+
     pub fn last(&self) -> &Game {
         self.steps.last().map_or(&self.start, |s| &s.1)
     }

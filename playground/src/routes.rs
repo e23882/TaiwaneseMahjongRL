@@ -1,5 +1,6 @@
 //! 網址對應。與連線無關，方便測試。
 use crate::finder;
+use crate::live;
 use crate::opponents;
 use crate::play::Room;
 use crate::replay::{Replay, Summary};
@@ -23,7 +24,11 @@ pub fn handle(url: &str) -> Reply {
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
     let query = Query(query);
     let answer = match path {
-        "/" => return asset(HTML, include_str!("../web/index.html")),
+        "/" => return asset(HTML, include_str!("../web/live.html")),
+        "/live.css" => return asset(CSS, include_str!("../web/live.css")),
+        "/live.js" => return asset(JS, include_str!("../web/live.js")),
+        "/wall.js" => return asset(JS, include_str!("../web/wall.js")),
+        "/replay" => return asset(HTML, include_str!("../web/index.html")),
         "/style.css" => return asset(CSS, include_str!("../web/style.css")),
         "/app.js" => return asset(JS, include_str!("../web/app.js")),
         "/tiles.js" => return asset(JS, include_str!("../web/tiles.js")),
@@ -35,6 +40,17 @@ pub fn handle(url: &str) -> Reply {
         "/play.css" => return asset(CSS, include_str!("../web/play.css")),
         "/play.js" => return asset(JS, include_str!("../web/play.js")),
         "/board.js" => return asset(JS, include_str!("../web/board.js")),
+        "/api/live" => query
+            .text("since")
+            .map_or(Ok(0.0), |t| {
+                t.parse().map_err(|_| "參數 since 必須是數字".to_string())
+            })
+            .and_then(|since| live::overview(&training::folder(), since))
+            .map(|view| json(200, &view)),
+        "/api/live/table" => query
+            .number("index")
+            .and_then(|index| live::table(&training::folder(), index as usize))
+            .map(|view| json(200, &view)),
         "/api/versions" => opponents::versions(&training::folder()).map(|v| json(200, &v)),
         "/api/training" => training::load(&training::folder()).map(|data| json(200, &data)),
         "/api/topics" => Ok(json(200, &finder::topics())),

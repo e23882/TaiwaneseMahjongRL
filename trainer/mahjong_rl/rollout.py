@@ -65,9 +65,13 @@ def chooser(actor: Actor, compute: Compute, greedy: bool = False) -> Chooser:
 
 
 def play(
-    tables: "env.Tables", current: Chooser, old: Chooser | None, old_seats: np.ndarray
+    tables: "env.Tables",
+    current: Chooser,
+    old: Chooser | None,
+    old_seats: np.ndarray,
+    watch: Callable[["env.Tables"], None] = lambda tables: None,
 ) -> list[Step]:
-    """打到所有牌桌結束。old_seats[桌, 座位] 為真的位置由舊版本出牌。"""
+    """打到所有牌桌結束。old_seats[桌, 座位] 為真的位置由舊版本出牌；watch 在每一步之後呼叫。"""
     steps = []
     while len(tables):
         index, seats = tables.actors()
@@ -85,6 +89,7 @@ def play(
                 kept = part
         hands = tuple(Hand(*row) for row in tables.step(actions))
         steps.append(Step(index, seats, ~is_old, kept, actions, log_probs, hands))
+        watch(tables)
     return steps
 
 

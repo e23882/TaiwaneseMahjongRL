@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>訓練中的牌桌</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/live.css">
+  <script type="module" src="/live.js"></script>
+</head>
+<body class="live">
+  <header>
+    <nav class="links" aria-label="頁面"><a href="/">看牌局</a><a href="/replay">範例牌局</a><a href="/play">下場對打</a><a href="/training">訓練狀態</a></nav>
+    <span id="status" role="status">讀取中</span>
+    <span class="links">
+      <span id="suits" aria-label="花色"></span>
+      <label>縮圖大小 <select id="size">
+        <option value="70">小</option>
+        <option value="170" selected>中</option>
+        <option value="330">大</option>
+      </select></label>
+    </span>
+  </header>
+  <p id="notice" role="alert" hidden></p>
+  <div id="wall"></div>
+
+  <dialog id="detail" aria-labelledby="detail-title">
+    <header>
+      <span class="links">
+        <button id="previous-table">上一桌</button>
+        <strong id="detail-title"></strong>
+        <button id="next-table">下一桌</button>
+      </span>
+      <span id="detail-status" role="status"></span>
+      <button id="close">回到所有牌桌</button>
+    </header>
+    <main>
+      <section id="board" aria-label="牌桌">
+        <div class="seat" data-place="top"></div>
+        <div class="seat" data-place="left"></div>
+        <div id="center">
+          <div class="river" data-place="top"></div>
+          <div class="river" data-place="left"></div>
+          <div id="info"></div>
+          <div class="river" data-place="right"></div>
+          <div class="river" data-place="bottom"></div>
+        </div>
+        <div class="seat" data-place="right"></div>
+        <div class="seat" data-place="bottom"></div>
+      </section>
+      <aside>
+        <section id="result" hidden></section>
+        <ol id="log" aria-label="過程"></ol>
+      </aside>
+    </main>
+    <footer>
+      <button id="follow">跟著即時進度</button>
+      <button id="first">開局</button>
+      <button id="back">上一步</button>
+      <button id="play">播放這局</button>
+      <button id="forward">下一步</button>
+      <input id="step" type="range" min="0" value="0" aria-label="進度">
+      <output id="step-label"></output>
+    </footer>
+  </dialog>
+</body>
+</html>

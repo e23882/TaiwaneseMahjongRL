@@ -18,11 +18,29 @@ const PRACTICE_STREAK: u32 = 3;
 struct Table {
     state: Match,
     game: Game,
+    /// 以下供觀看：這局開始前的狀態、發牌種子、做過的動作，以及上一局的結果。
+    before: Match,
+    deal_seed: u64,
+    actions: Vec<u8>,
+    previous: Option<(u8, i8, i32)>,
     rng: fastrand::Rng,
     /// 打完一局就結束，而不是打完一將。
     single: bool,
     done: bool,
 }
+
+/// 一桌的現況：（是否打完、圈風、莊家、連莊數、四家點數、第幾局、發牌種子、做過的動作、上一局的結果種類與贏家與台數）。
+type Snapshot = (
+    bool,
+    u8,
+    u8,
+    u32,
+    [i32; 4],
+    u32,
+    u64,
+    Vec<u32>,
+    Option<(u8, i8, i32)>,
+);
 
 /// 一局的結果：（牌桌、莊家、連莊數、結果種類、贏家、付錢的人、手牌台數、整將是否中止、四家點數）。
 type HandRow = (usize, u8, u32, u8, i8, i8, i32, bool, [i32; 4]);
@@ -38,10 +56,14 @@ impl Table {
                 ..state
             };
         }
-        let game = state.deal(rng.u64(..));
+        let deal_seed = rng.u64(..);
         Self {
             state,
-            game,
+            game: state.deal(deal_seed),
+            before: state,
+            deal_seed,
+            actions: Vec::with_capacity(128),
+            previous: None,
             rng,
             single,
             done: false,
@@ -71,7 +93,15 @@ impl Table {
             if self.done {
                 return;
             }
-            self.game = self.state.deal(self.rng.u64(..));
+            self.previous = Some((
+                result.outcome as u8,
+                seat(result.winner),
+                result.tai.total(),
+            ));
+            self.before = self.state;
+            self.deal_seed = self.rng.u64(..);
+            self.actions.clear();
+            self.game = self.state.deal(self.deal_seed);
         }
     }
 }
@@ -209,6 +239,7 @@ impl Tables {
                             .and_then(|a| action_from_index(&table.game, a))
                             .ok_or_else(|| format!("第 {index} 桌不能做動作 {action}"))?;
                         table.game = table.game.apply(found)?;
+                        table.actions.push(action as u8);
                         let mut rows = Vec::new();
                         table.settle(index, &mut rows);
                         Ok(rows)
@@ -224,6 +255,26 @@ impl Tables {
             .drain(..)
             .chain(rows.into_iter().flatten())
             .collect())
+    }
+
+    /// 前 `limit` 桌的現況，足以讓 playground 重現整局。打完的桌停在最後一局。
+    fn snapshot(&self, limit: usize) -> Vec<Snapshot> {
+        let describe = |t: &Table| {
+            let b = &t.before;
+            let actions = t.actions.iter().map(|&a| a as u32).collect();
+            (
+                t.done,
+                b.round_wind,
+                b.dealer,
+                b.streak,
+                b.scores,
+                b.hands_played,
+                t.deal_seed,
+                actions,
+                t.previous,
+            )
+        };
+        self.tables.iter().take(limit).map(describe).collect()
     }
 
     /// 只求湊牌的簡單玩家在每張進行中牌桌會選的動作。

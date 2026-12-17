@@ -44,7 +44,10 @@ fn answer(mut request: Request, room: &Mutex<Room>) {
         .with_status_code(reply.status)
         .with_header(header("Content-Type", reply.content_type))
         .with_header(header("Cache-Control", "no-store"))
-        .with_header(header("Content-Security-Policy", "default-src 'self'"));
+        .with_header(header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:",
+        ));
     send(request, response);
 }
 

@@ -184,18 +184,13 @@ fn begin(table: Match, seed: u32) -> Played {
 
 impl Session {
     fn restore(record: Record) -> Result<Self, String> {
-        let table = Match::new(Rules::default(), (record.seed % 4) as u8);
+        let mut table = Match::new(Rules::default(), (record.seed % 4) as u8);
         let mut played = begin(table, record.seed);
         for (number, actions) in record.hands.iter().enumerate() {
             if number > 0 {
-                played = begin(played.after(), record.seed);
+                table = played.after();
             }
-            for &index in actions {
-                let action = action_from_index(played.last(), index)
-                    .ok_or("對局存檔與目前的規則不符，無法繼續")?;
-                let game = played.last().apply(action)?;
-                played.steps.push((action, game));
-            }
+            played = Played::resume(table, mix(record.seed, table.hands_played), actions)?;
         }
         Ok(Self { record, played })
     }
