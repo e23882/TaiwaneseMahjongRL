@@ -82,7 +82,7 @@ cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速�
 ```bash
 python -m venv .venv
 .venv/Scripts/pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128   # 約 3.5 GB
-.venv/Scripts/pip install numpy tomli numba pytest
+.venv/Scripts/pip install numpy tomli numba "pytest<9"
 .venv/Scripts/python build_env.py          # 建置 Rust 環境；引擎有改就要重跑
 .venv/Scripts/python -X utf8 -m pytest
 ```
@@ -90,6 +90,7 @@ python -m venv .venv
 - `train.cmd`：開始訓練，視窗要開著。`pause.cmd` 暫停並釋放 CPU 與顯示卡，`resume.cmd` 繼續。
 - 週一到週五 08:00–17:00 最多用 CPU 30%、顯示卡 80%；其餘時間全速，並同時和考官對打評測。
 - 每輪都會存檔，中斷最多損失進行中的那一輪。時段與用量在 `trainer/config.toml`。
+- 即時狀態：啟動 playground 後開 http://127.0.0.1:8016/training ，每 10 秒更新。
 - 紀錄在 `runs/main`：`metrics.jsonl` 是每輪的數據，`eval.jsonl` 是考官評測，`snapshots/` 是每小時一個的歷史版本。
 
 ### 做法

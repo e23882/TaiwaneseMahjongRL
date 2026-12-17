@@ -8,3 +8,4 @@ pub mod replay;
 pub mod rig;
 pub mod routes;
 pub mod simulate;
+pub mod training;

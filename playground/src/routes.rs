@@ -2,6 +2,7 @@
 use crate::finder;
 use crate::replay::{Replay, Summary};
 use crate::simulate::{play_match, reproduce, HandId};
+use crate::training;
 use serde::Serialize;
 
 pub struct Reply {
@@ -23,6 +24,11 @@ pub fn handle(url: &str) -> Reply {
         "/style.css" => return asset(CSS, include_str!("../web/style.css")),
         "/app.js" => return asset(JS, include_str!("../web/app.js")),
         "/tiles.js" => return asset(JS, include_str!("../web/tiles.js")),
+        "/training" => return asset(HTML, include_str!("../web/training.html")),
+        "/training.css" => return asset(CSS, include_str!("../web/training.css")),
+        "/training.js" => return asset(JS, include_str!("../web/training.js")),
+        "/chart.js" => return asset(JS, include_str!("../web/chart.js")),
+        "/api/training" => training::load(&training::folder()).map(|data| json(200, &data)),
         "/api/topics" => Ok(json(200, &finder::topics())),
         "/api/match" => summaries(&query),
         "/api/replay" => replay(&query),

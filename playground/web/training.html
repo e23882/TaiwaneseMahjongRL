@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>訓練狀態</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/training.css">
+  <script type="module" src="/training.js"></script>
+</head>
+<body class="training">
+  <header><a href="/">看牌局</a><strong id="state" role="status">讀取中</strong><span id="detail"></span></header>
+  <p id="notice" role="alert" hidden></p>
+  <div class="page">
+    <section id="tiles" aria-label="目前數字"></section>
+    <section id="charts">
+      <figure><figcaption><h2>流局率</h2><p>剛開始幾乎都流局；越低表示越會湊牌</p></figcaption><div class="plot" id="draws"></div></figure>
+      <figure><figcaption><h2>胡牌平均台數</h2><p>不含莊家與連莊台</p></figcaption><div class="plot" id="tai"></div></figure>
+      <figure><figcaption><h2>對簡單玩家的平均得分</h2><p>每局點數，高於 0 表示贏過對方；每 20 輪測一次</p></figcaption><div class="plot" id="greedy"></div></figure>
+      <figure><figcaption><h2>對考官的平均得分</h2><p>每局點數，高於 0 表示贏過對方；平日 17:00 後與週末評測</p>
+        <div class="legend"><span><i class="key s1"></i>efficiency</span><span><i class="key s2"></i>winrate</span></div></figcaption><div class="plot" id="examiners"></div></figure>
+    </section>
+    <section class="table"><h2>最近 20 輪</h2><table id="recent"></table></section>
+    <section class="table"><h2>考官評測</h2><table id="evals"></table></section>
+  </div>
+</body>
+</html>
