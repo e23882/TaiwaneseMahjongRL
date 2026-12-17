@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>台灣麻將 playground</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <form id="match-form">
+      <label>第 <input id="seed" type="number" min="0" max="4294967295" step="1" required> 將</label>
+      <button>開啟</button>
+      <button type="button" id="random-match">隨機一將</button>
+    </form>
+    <nav aria-label="切換局">
+      <button id="prev-hand" title="上一局（PageUp）">上一局</button>
+      <strong id="hand-title"></strong>
+      <button id="next-hand" title="下一局（PageDown）">下一局</button>
+    </nav>
+    <form id="find-form">
+      <label>找牌型 <select id="topic"></select></label>
+      <button id="find">找一局</button>
+    </form>
+  </header>
+  <p id="notice" role="status" hidden></p>
+  <main>
+    <section id="board" aria-label="牌桌">
+      <div class="seat" data-place="top"></div>
+      <div class="seat" data-place="left"></div>
+      <div id="center">
+        <div class="river" data-place="top"></div>
+        <div class="river" data-place="left"></div>
+        <div id="info"></div>
+        <div class="river" data-place="right"></div>
+        <div class="river" data-place="bottom"></div>
+      </div>
+      <div class="seat" data-place="right"></div>
+      <div class="seat" data-place="bottom"></div>
+    </section>
+    <aside>
+      <section id="result" hidden></section>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-log" aria-controls="log" aria-selected="true">過程</button>
+        <button role="tab" id="tab-hands" aria-controls="hands" aria-selected="false">本將各局</button>
+      </div>
+      <ol id="log" role="tabpanel" aria-labelledby="tab-log"></ol>
+      <div id="hands" role="tabpanel" aria-labelledby="tab-hands" hidden></div>
+    </aside>
+  </main>
+  <footer>
+    <button id="first" title="回到開局（Home）">開局</button>
+    <button id="back" title="上一步（←）">上一步</button>
+    <button id="play" title="播放或暫停（空白鍵）">播放</button>
+    <button id="forward" title="下一步（→）">下一步</button>
+    <button id="last" title="跳到結果（End）">結果</button>
+    <input id="step" type="range" min="0" value="0" aria-label="進度">
+    <output id="step-label"></output>
+    <label>速度 <select id="speed">
+      <option value="1600">慢</option>
+      <option value="800" selected>中</option>
+      <option value="300">快</option>
+    </select></label>
+  </footer>
+</body>
+</html>
