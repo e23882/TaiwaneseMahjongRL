@@ -15,7 +15,7 @@ blocks = 8
 
 [selfplay]
 practice_tables = 4096         # 起步階段：每輪的單局數
-match_tables = 256             # 整將階段：每輪的將數
+match_tables = 512             # 整將階段：每輪的將數
 switch_draw_rate = 0.35        # 最近幾輪的流局率低於此值，就改打整將
 switch_window = 5
 old_table_rate = 0.2           # 讓舊版本上桌的比例
