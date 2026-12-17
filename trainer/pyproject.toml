@@ -1,0 +1,16 @@
+[project]
+name = "mahjong-rl"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["numpy", "tomli", "torch"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+examiners = ["numba"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110

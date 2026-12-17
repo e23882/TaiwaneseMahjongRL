@@ -1,0 +1,42 @@
+# 訓練設定。改完後，執行中的訓練要暫停再繼續才會生效。
+
+[schedule]
+light_days = [0, 1, 2, 3, 4]   # 週一到週五
+light_start = 8                # 08:00 起
+light_end = 17                 # 17:00 前
+light_cpu_percent = 30         # 白天輕量訓練
+light_gpu_percent = 80
+full_cpu_percent = 70          # 其餘時間全速訓練，另外 30% 給考官評測
+full_gpu_percent = 100
+
+[model]
+channels = 128
+blocks = 8
+
+[selfplay]
+practice_tables = 4096         # 起步階段：每輪的單局數
+match_tables = 256             # 整將階段：每輪的將數
+switch_draw_rate = 0.35        # 最近幾輪的流局率低於此值，就改打整將
+switch_window = 5
+old_table_rate = 0.2           # 讓舊版本上桌的比例
+old_seats = 2                  # 這些桌中由舊版本坐的家數
+
+[ppo]
+learning_rate = 3e-4
+clip = 0.2
+entropy = 0.01
+gae_lambda = 0.95
+epochs = 2
+minibatch = 4096
+max_grad_norm = 0.5
+target_kl = 0.03
+reward_scale = 300.0           # 點數除以此值後作為獎勵
+
+[storage]
+snapshot_minutes = 60          # 每隔多久留一個歷史版本
+quick_eval_every = 20          # 每隔幾輪和簡單玩家比一次
+quick_eval_deals = 500
+
+[examiners]
+project = "../TaiwanMahjongAI" # efficiency 與 winrate 所在的專案
+deals = 2000                   # 每個版本對每個考官打幾副牌（每副輪流坐四個位置）

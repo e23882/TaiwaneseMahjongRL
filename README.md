@@ -6,7 +6,7 @@
 
 1. **規則引擎、算台與測試**（完成）
 2. **可觀看的 playground**（完成，目前對打的是簡單玩家，不是 AI）
-3. 訓練程式（PPO 自我對弈）
+3. **訓練程式**（程式完成，正式訓練尚未開始）
 4. 下場對打、AI 解說與訓練曲線
 
 ## 執行
@@ -75,8 +75,37 @@ cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速�
 - `tools/crosscheck.py` 與另一套 Python 引擎比對 50,000 手牌的向聽數與聽牌，完全一致。台數沒有另一套引擎可以比對，只靠單元測試。
 - i7-13700 單執行緒約每秒 49 萬次決策（貪婪玩家，含它自己計算向聽數的時間）。
 
-## 訓練前要處理的事
+## 訓練
 
-完全隨機的玩家有 99% 流局，而流局也連莊，所以每一將都會因連莊超過 20 次而中止（實測 2,254 將全部中止）。
-照「中止的將不拿去訓練」的規則，剛起步的 AI 會沒有資料可學，訓練初期需要另外的安排。
-只求湊牌的玩家則是 2,115 將中沒有一將中止，所以 AI 學會湊牌後，這條規則幾乎不會觸發。
+需要 Python 3.10 以上與 NVIDIA 顯示卡（沒有顯示卡也能跑，但很慢）。在 `trainer` 資料夾：
+
+```bash
+python -m venv .venv
+.venv/Scripts/pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu128   # 約 3.5 GB
+.venv/Scripts/pip install numpy tomli numba pytest
+.venv/Scripts/python build_env.py          # 建置 Rust 環境；引擎有改就要重跑
+.venv/Scripts/python -X utf8 -m pytest
+```
+
+- `train.cmd`：開始訓練，視窗要開著。`pause.cmd` 暫停並釋放 CPU 與顯示卡，`resume.cmd` 繼續。
+- 週一到週五 08:00–17:00 最多用 CPU 30%、顯示卡 80%；其餘時間全速，並同時和考官對打評測。
+- 每輪都會存檔，中斷最多損失進行中的那一輪。時段與用量在 `trainer/config.toml`。
+- 紀錄在 `runs/main`：`metrics.jsonl` 是每輪的數據，`eval.jsonl` 是考官評測，`snapshots/` 是每小時一個的歷史版本。
+
+### 做法
+
+- **只給規則**：獎勵只有實際輸贏的點數。輸入是合法看得到的資訊，加上規則算得出的向聽數、有效進張等。
+- **出牌網路**看不到別家手牌。**評分網路**看得到，但只在訓練時判斷局面好壞，不影響出牌。
+- **兩個階段**：先打隨機莊家與連莊數的單局；流局率連續 5 輪平均低於 35% 後改打整將。
+  因為完全隨機的玩家有 99% 流局，直接打整將會全部因連莊超過 20 次而作廢。
+- **對手**只有自己的目前版本與歷史版本。`efficiency`、`winrate` 和內建的簡單玩家只用來評測。
+- **中止的將**整將都不拿去訓練。
+
+| 檔案（`trainer/mahjong_rl`） | 內容 |
+| --- | --- |
+| `model.py` | 出牌網路與評分網路 |
+| `rollout.py`、`ppo.py`、`train.py` | 自我對弈、更新網路、訓練主迴圈 |
+| `duel.py`、`examiners.py`、`evaluate.py` | 評測與考官 |
+| `supervise.py`、`limits.py`、`compute.py` | 時段、CPU 與顯示卡用量 |
+
+網路輸入的編碼在 `engine/src/features.rs`，給 Python 的環境在 `bindings/`。
