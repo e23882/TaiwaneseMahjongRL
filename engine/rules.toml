@@ -1,0 +1,34 @@
+# 計分規則。改常見項目（門清、自摸、獨聽、碰碰胡、混一色、連莊）後，AI 需要重新訓練。
+# 設為 0 表示該項目不計台。
+
+base = 100            # 底
+per_tai = 20          # 一台
+dealer = 1            # 莊家台
+streak = 2            # 每連莊一次增加的台數（連 N 拉 N）
+
+[tai]
+concealed = 1             # 門清（胡別人的牌）
+self_draw = 1             # 自摸
+concealed_self_draw = 3   # 門清自摸（不再另加門清、自摸）
+round_wind = 1            # 圈風刻
+seat_wind = 1             # 門風刻
+dragon = 1                # 三元牌刻（每組）
+flower = 1                # 正花（每張）
+single_wait = 1           # 獨聽（只聽一種牌）
+rob_kan = 1               # 搶槓
+kan_draw = 1              # 槓上開花
+last_draw = 1             # 海底撈月
+all_melded = 2            # 全求（不另計獨聽）
+three_concealed = 2       # 三暗刻
+four_concealed = 5        # 四暗刻
+five_concealed = 8        # 五暗刻
+all_triplets = 4          # 碰碰胡
+half_flush = 4            # 混一色
+full_flush = 8            # 清一色
+small_dragons = 4         # 小三元（不另計三元牌刻）
+big_dragons = 8           # 大三元（不另計三元牌刻）
+small_winds = 8           # 小四喜（不另計圈風、門風）
+big_winds = 16            # 大四喜（不另計圈風、門風）
+seven_flowers = 8         # 七搶一（不另計正花）
+heaven = 16               # 天胡（不另計門清自摸、獨聽）
+earth = 16                # 地胡（不另計門清自摸、獨聽）

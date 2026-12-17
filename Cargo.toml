@@ -1,0 +1,11 @@
+[workspace]
+members = ["engine"]
+resolver = "2"
+
+# 查表建立與對局都很吃運算，測試時也要最佳化
+[profile.dev]
+opt-level = 3
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
