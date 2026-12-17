@@ -1,0 +1,29 @@
+.links { display: flex; align-items: center; gap: 16px; }
+#setup { width: min(440px, 100% - 32px); margin: 8vh auto; padding: 24px; display: grid; gap: 14px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; }
+#setup h1 { font-size: 20px; margin: 0; }
+#setup p { margin: 0; }
+#setup label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#setup select { width: 250px; }
+#setup details label { margin-top: 10px; }
+.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* 自己的牌放大，方便點選 */
+.play .seat[data-place=bottom] { --tile: 46px; min-height: 118px; }
+.play .seat[data-place=bottom] .meld { --tile: 34px; }
+.play .seat[data-place=bottom] .flowers { --tile: 28px; }
+.play .seat[data-place=bottom] .waits { --tile: 24px; }
+.play .seat[data-place=top] { --tile: 26px; }
+.play .seat[data-place=left], .play .seat[data-place=right] { --tile: 22px; }
+.play .seat:not([data-place=bottom]) .meld, .play .seat:not([data-place=bottom]) .flowers { --tile: 24px; }
+.pick { padding: 0; border: 0; background: none; border-radius: 12%; line-height: 0; }
+.pick:hover .tile, .pick:focus-visible .tile { transform: translateY(-6px); }
+.pick.drawn { margin-left: 8px; }
+.pick.drawn .tile { margin-left: 0; }
+
+#actions { min-height: 62px; justify-content: center; gap: 20px; }
+#prompt { font-size: 17px; }
+#buttons { display: flex; gap: 10px; }
+#buttons button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 18px; font-size: 17px; --tile: 24px; }
+#buttons .win { background: var(--loss); border-color: var(--loss); color: #fff; }
+#log li { padding: 2px 16px; }
+#log li:last-child { background: #fdf0d5; font-weight: 700; }

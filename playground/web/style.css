@@ -67,6 +67,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 330px; grid
 .tile.blocked { opacity: .45; }
 .tile.claimed { opacity: .3; }
 .tile.covered { background: #d9e4dc; }
+.tile.back { background: linear-gradient(#3f7d66, #2f6450); box-shadow: 0 2px 0 #d9d2bd; }
 
 #center {
   grid-area: center; display: grid; gap: 14px; min-height: 0; --tile: 29px; align-content: center;

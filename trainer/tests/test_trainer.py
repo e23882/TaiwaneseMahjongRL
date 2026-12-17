@@ -14,6 +14,7 @@ from mahjong_rl.compute import Compute, rest_seconds
 from mahjong_rl.evaluate import pending
 from mahjong_rl.model import Actor, Critic
 from mahjong_rl.rollout import Hand, Step, assign_old_seats, chooser, play
+from mahjong_rl.serve import answer
 from mahjong_rl.supervise import wanted
 from mahjong_rl.train import Progress, Trainer, advance
 
@@ -160,3 +161,14 @@ def test_config_rejects_mistakes():
         assert old in text
         with pytest.raises(ValueError):
             config.parse(text.replace(old, new))
+
+
+def test_playground_gets_a_legal_move_or_the_reason(tmp_path):
+    actor = Actor(**vars(SMALL.model))
+    saved = {"model": vars(SMALL.model), "actor": actor.state_dict()}
+    storage.save(tmp_path / "snapshots" / "0000001.pt", saved)
+    observed = env.Tables([3], True, 1).observe(False)
+    request = {"version": "0000001", **{k: observed[k][0].tolist() for k in ("planes", "scalars", "mask")}}
+    assert request["mask"][answer(tmp_path, request)["action"]]
+    for bad in ({**request, "version": "0000002"}, {**request, "version": "../x"}, {}):
+        assert "error" in answer(tmp_path, bad)

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>下場對打</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/play.css">
+  <script type="module" src="/play.js"></script>
+</head>
+<body class="play">
+  <header>
+    <span class="links"><a href="/">看牌局</a> <a href="/training">訓練狀態</a></span>
+    <strong id="title">下場對打</strong>
+    <span class="links">
+      <label>電腦出牌速度 <select id="speed">
+        <option value="1000">慢</option>
+        <option value="500" selected>中</option>
+        <option value="150">快</option>
+      </select></label>
+      <button id="open-setup">新的一將</button>
+    </span>
+  </header>
+  <p id="notice" role="alert" hidden></p>
+  <form id="setup" hidden>
+    <h1>選擇對手</h1>
+    <p class="muted">你坐甲。每 1 小時的訓練會留下一個版本，輪數越大練得越久。</p>
+    <label>三家都用 <select id="all"></select></label>
+    <details>
+      <summary>各家分開選</summary>
+      <label>乙（下家） <select name="opponent"></select></label>
+      <label>丙（對家） <select name="opponent"></select></label>
+      <label>丁（上家） <select name="opponent"></select></label>
+    </details>
+    <div><button class="primary">開始打一將</button> <button type="button" id="resume" hidden>繼續上次的對局</button></div>
+  </form>
+  <main id="game" hidden>
+    <section id="board" aria-label="牌桌">
+      <div class="seat" data-place="top"></div>
+      <div class="seat" data-place="left"></div>
+      <div id="center">
+        <div class="river" data-place="top"></div>
+        <div class="river" data-place="left"></div>
+        <div id="info"></div>
+        <div class="river" data-place="right"></div>
+        <div class="river" data-place="bottom"></div>
+      </div>
+      <div class="seat" data-place="right"></div>
+      <div class="seat" data-place="bottom"></div>
+    </section>
+    <aside>
+      <section id="result" hidden></section>
+      <ol id="log" aria-label="過程"></ol>
+    </aside>
+  </main>
+  <footer id="actions" hidden>
+    <span id="prompt" role="status"></span>
+    <span id="buttons"></span>
+  </footer>
+</body>
+</html>

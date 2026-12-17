@@ -17,6 +17,7 @@ pub enum HandId {
 }
 
 /// 一局開始前的狀態，以及從頭到尾的每個狀態與造成它的動作。
+#[derive(Clone)]
 pub struct Played {
     pub before: Match,
     pub start: Game,
@@ -86,7 +87,7 @@ fn play(before: Match, start: Game, seed: u64) -> Played {
 }
 
 /// 把兩個編號混成分散的種子（SplitMix64）。
-fn mix(seed: u32, index: u32) -> u64 {
+pub(crate) fn mix(seed: u32, index: u32) -> u64 {
     let z = ((seed as u64) << 32 | index as u64).wrapping_add(0x9E37_79B9_7F4A_7C15);
     let z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);

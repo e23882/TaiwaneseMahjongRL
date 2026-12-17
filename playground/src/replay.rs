@@ -39,6 +39,8 @@ pub struct Frame {
 
 #[derive(Serialize)]
 pub struct SeatView {
+    /// 看不到牌面的手牌張數。
+    pub hidden: usize,
     /// 已排序，不含剛摸的那張。
     pub hand: Vec<Tile>,
     pub drawn: Option<Tile>,
@@ -53,6 +55,7 @@ pub struct SeatView {
 #[derive(Serialize)]
 pub struct MeldView {
     pub kind: &'static str,
+    /// 別家的暗槓看不到牌面，此時為空。
     pub tiles: Vec<Tile>,
     pub concealed: bool,
 }
@@ -98,20 +101,10 @@ pub struct Summary {
 
 impl Replay {
     pub fn new(id: HandId, played: &Played) -> Self {
-        let mut frames = vec![frame(&played.start, narrate::opening(&played.start))];
-        let mut before = &played.start;
-        for (action, after) in &played.steps {
-            let log = narrate::step(before, *action, after);
-            // 沒有人吃碰的詢問過程不單獨成一格
-            if !log.is_empty() {
-                frames.push(frame(after, log));
-            }
-            before = after;
-        }
         Self {
             id,
             hand: HandInfo::new(&played.before),
-            frames,
+            frames: frames(played, None),
             result: ResultView::new(played),
         }
     }
@@ -127,7 +120,7 @@ impl Summary {
 }
 
 impl HandInfo {
-    fn new(table: &Match) -> Self {
+    pub fn new(table: &Match) -> Self {
         Self {
             dealer: table.dealer,
             round_wind: table.round_wind,
@@ -138,7 +131,7 @@ impl HandInfo {
 }
 
 impl ResultView {
-    fn new(played: &Played) -> Self {
+    pub fn new(played: &Played) -> Self {
         let result: &HandResult = played.last().result().expect("對局必定打完");
         let rules = played.before.rules;
         Self {
@@ -171,12 +164,40 @@ impl ResultView {
     }
 }
 
-fn frame(game: &Game, log: Vec<String>) -> Frame {
+/// `viewer` 有值時，牌局結束前只含該座位看得到的內容。
+pub fn frames(played: &Played, viewer: Option<usize>) -> Vec<Frame> {
+    let opening = narrate::opening(&played.start, viewer);
+    let mut frames = vec![frame(&played.start, opening, viewer)];
+    let mut before = &played.start;
+    for (action, after) in &played.steps {
+        let log = narrate::step(before, *action, after, viewer);
+        // 沒有人吃碰的詢問過程不單獨成一格
+        if !log.is_empty() {
+            frames.push(frame(after, log, viewer));
+        }
+        before = after;
+    }
+    frames
+}
+
+fn frame(game: &Game, log: Vec<String>, viewer: Option<usize>) -> Frame {
+    // 結束後攤牌
+    let viewer = viewer.filter(|_| game.result().is_none());
+    let claiming = matches!(game.phase(), Phase::Claim { .. });
+    let is_other = |seat: usize| viewer.is_some_and(|v| v != seat);
     Frame {
         log,
-        actor: game.actor(),
+        // 別家正在考慮吃碰胡，等於透露手牌
+        actor: game.actor().filter(|&seat| !(claiming && is_other(seat))),
         draws_left: game.draws_left(),
-        seats: std::array::from_fn(|seat| seat_view(game, seat)),
+        seats: std::array::from_fn(|seat| {
+            let view = seat_view(game, seat);
+            if is_other(seat) {
+                cover(view)
+            } else {
+                view
+            }
+        }),
         discards: game
             .discards()
             .iter()
@@ -219,6 +240,7 @@ fn seat_view(game: &Game, seat: usize) -> SeatView {
     let melds = game.melds(seat);
     let ready = counts.iter().sum::<u8>() as usize + 3 * melds.len() == 16;
     SeatView {
+        hidden: 0,
         hand: expand(&counts),
         drawn,
         melds: melds
@@ -246,6 +268,28 @@ fn seat_view(game: &Game, seat: usize) -> SeatView {
         },
         forbidden: in_mask(blocked),
         locked: game.is_locked(seat),
+    }
+}
+
+/// 只留下牌桌上公開的部分。
+fn cover(view: SeatView) -> SeatView {
+    let hide = |meld: MeldView| MeldView {
+        tiles: if meld.concealed {
+            Vec::new()
+        } else {
+            meld.tiles
+        },
+        ..meld
+    };
+    SeatView {
+        hidden: view.hand.len() + view.drawn.is_some() as usize,
+        hand: Vec::new(),
+        drawn: None,
+        melds: view.melds.into_iter().map(hide).collect(),
+        flowers: view.flowers,
+        waits: Vec::new(),
+        forbidden: Vec::new(),
+        locked: false,
     }
 }
 

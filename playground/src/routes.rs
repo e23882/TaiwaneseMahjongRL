@@ -1,8 +1,11 @@
 //! 網址對應。與連線無關，方便測試。
 use crate::finder;
+use crate::opponents;
+use crate::play::Room;
 use crate::replay::{Replay, Summary};
 use crate::simulate::{play_match, reproduce, HandId};
 use crate::training;
+use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 pub struct Reply {
@@ -28,6 +31,11 @@ pub fn handle(url: &str) -> Reply {
         "/training.css" => return asset(CSS, include_str!("../web/training.css")),
         "/training.js" => return asset(JS, include_str!("../web/training.js")),
         "/chart.js" => return asset(JS, include_str!("../web/chart.js")),
+        "/play" => return asset(HTML, include_str!("../web/play.html")),
+        "/play.css" => return asset(CSS, include_str!("../web/play.css")),
+        "/play.js" => return asset(JS, include_str!("../web/play.js")),
+        "/board.js" => return asset(JS, include_str!("../web/board.js")),
+        "/api/versions" => opponents::versions(&training::folder()).map(|v| json(200, &v)),
         "/api/training" => training::load(&training::folder()).map(|data| json(200, &data)),
         "/api/topics" => Ok(json(200, &finder::topics())),
         "/api/match" => summaries(&query),
@@ -36,6 +44,29 @@ pub fn handle(url: &str) -> Reply {
         _ => return error(404, "沒有這個頁面"),
     };
     answer.unwrap_or_else(|message| error(400, &message))
+}
+
+/// 真人下場的對局。不是這類網址時為 None。
+pub fn handle_play(room: &mut Room, url: &str, body: Option<&[u8]>) -> Option<Reply> {
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let view = match (path, body) {
+        ("/api/play", None) => Query(query)
+            .text("id")
+            .ok_or_else(|| "缺少參數 id".to_string())
+            .and_then(|id| room.view(id)),
+        ("/api/play/new", Some(body)) => parse(body).and_then(|r| room.create(r)),
+        ("/api/play/act", Some(body)) => parse(body).and_then(|r| room.act(r)),
+        ("/api/play/next", Some(body)) => parse(body).and_then(|r| room.next_hand(r)),
+        _ => return None,
+    };
+    Some(match view {
+        Ok(view) => json(200, &view),
+        Err(message) => error(400, &message),
+    })
+}
+
+fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, String> {
+    serde_json::from_slice(body).map_err(|e| format!("送出的資料格式不正確：{e}"))
 }
 
 fn summaries(query: &Query) -> Result<Reply, String> {
@@ -101,6 +132,6 @@ fn json(status: u16, value: &impl Serialize) -> Reply {
     }
 }
 
-fn error(status: u16, message: &str) -> Reply {
+pub fn error(status: u16, message: &str) -> Reply {
     json(status, &serde_json::json!({ "error": message }))
 }

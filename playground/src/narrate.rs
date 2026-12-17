@@ -1,4 +1,4 @@
-//! 把前後兩個狀態的差異寫成過程紀錄。
+//! 把前後兩個狀態的差異寫成過程紀錄。`viewer` 有值時，只寫該座位看得到的內容。
 use mahjong_engine::claims::Action;
 use mahjong_engine::game::{Game, Outcome, Phase};
 use mahjong_engine::meld::{Meld, MeldKind};
@@ -6,7 +6,7 @@ use mahjong_engine::tiles::{name, Tile, FLOWER_BASE};
 
 pub const PLAYERS: [&str; 4] = ["甲", "乙", "丙", "丁"];
 
-pub fn opening(game: &Game) -> Vec<String> {
+pub fn opening(game: &Game, viewer: Option<usize>) -> Vec<String> {
     let dealer = game.setup().dealer as usize;
     let mut lines = vec![format!("開局，{}做莊", PLAYERS[dealer])];
     for (seat, player) in PLAYERS.iter().enumerate() {
@@ -14,13 +14,13 @@ pub fn opening(game: &Game) -> Vec<String> {
             lines.push(format!("{player}補花 {}", flowers(game.flowers(seat))));
         }
     }
-    lines.extend(drawn(game));
+    lines.extend(drawn(game, viewer));
     lines.extend(ending(game));
     lines
 }
 
 /// 沒有可見變化時為空，例如有人放棄吃碰。
-pub fn step(before: &Game, action: Action, after: &Game) -> Vec<String> {
+pub fn step(before: &Game, action: Action, after: &Game, viewer: Option<usize>) -> Vec<String> {
     let mut lines = Vec::new();
     let actor = before.actor().expect("有動作就有人行動");
     match action {
@@ -34,7 +34,13 @@ pub fn step(before: &Game, action: Action, after: &Game) -> Vec<String> {
     };
     for (seat, player) in PLAYERS.iter().enumerate() {
         for meld in &after.melds(seat)[before.melds(seat).len()..] {
-            lines.push(format!("{player}{}", describe(meld, offered)));
+            let hidden = meld.is_concealed() && viewer.is_some_and(|v| v != seat);
+            let text = if hidden {
+                "暗槓".into()
+            } else {
+                describe(meld, offered)
+            };
+            lines.push(format!("{player}{text}"));
         }
         let gained = after.flowers(seat) & !before.flowers(seat);
         if gained != 0 {
@@ -42,7 +48,7 @@ pub fn step(before: &Game, action: Action, after: &Game) -> Vec<String> {
         }
     }
     if after.draws_left() < before.draws_left() {
-        lines.extend(drawn(after));
+        lines.extend(drawn(after, viewer));
     }
     lines.extend(ending(after));
     lines
@@ -61,8 +67,15 @@ fn describe(meld: &Meld, offered: Option<Tile>) -> String {
     }
 }
 
-fn drawn(game: &Game) -> Option<String> {
+fn drawn(game: &Game, viewer: Option<usize>) -> Option<String> {
     match *game.phase() {
+        Phase::Turn {
+            seat,
+            drawn: Some(_),
+            ..
+        } if viewer.is_some_and(|v| v != seat as usize) => {
+            Some(format!("{}摸牌", PLAYERS[seat as usize]))
+        }
         Phase::Turn {
             seat,
             drawn: Some(tile),

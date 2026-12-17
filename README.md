@@ -5,7 +5,7 @@
 ## 進度
 
 1. **規則引擎、算台與測試**（完成）
-2. **可觀看的 playground**（完成，目前對打的是簡單玩家，不是 AI）
+2. **可觀看的 playground**（完成；看牌局頁是簡單玩家對打，下場對打頁可以選 AI）
 3. **訓練程式**（程式完成，正式訓練尚未開始）
 4. 下場對打、AI 解說與訓練曲線
 
@@ -49,11 +49,17 @@ cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速�
 「找牌型」可以直接跳到指定台數或規則情境的對局。五暗刻、清一色、大小四喜、天胡、地胡太少見，
 會先安排起手牌再照常打，畫面上會標明。
 
+**下場對打**：開 http://127.0.0.1:8016/play ，你坐甲，另外三家可以各選不同時期的 AI 或簡單玩家。
+對局結束前，伺服器不會送出別家手牌。對局存在 `runs/play`，關掉後可以繼續。
+AI 用 CPU 出牌，不佔訓練的顯示卡；需要先裝好 `trainer/.venv`（見「訓練」）。
+
 | 檔案（`playground`） | 內容 |
 | --- | --- |
 | `src/simulate.rs` | 由編號重現對局 |
 | `src/replay.rs`、`src/narrate.rs` | 給網頁的每一步資料與過程文字 |
 | `src/finder.rs`、`src/rig.rs` | 找牌型、安排起手牌 |
+| `src/play.rs`、`src/opponents.rs` | 下場對打、選擇與連接 AI |
+| `src/training.rs` | 訓練狀態頁的資料 |
 | `src/routes.rs`、`src/main.rs` | 網址與伺服器 |
 | `web/` | 網頁，不需要建置工具 |
 

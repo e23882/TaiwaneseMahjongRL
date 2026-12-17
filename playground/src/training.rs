@@ -47,7 +47,7 @@ pub fn load(folder: &Path) -> Result<Training, String> {
 }
 
 /// 檔案還不存在視為沒有紀錄；寫到一半的最後一行略過。
-fn read(path: &Path) -> Result<Vec<Value>, String> {
+pub(crate) fn read(path: &Path) -> Result<Vec<Value>, String> {
     if !path.exists() {
         return Ok(Vec::new());
     }

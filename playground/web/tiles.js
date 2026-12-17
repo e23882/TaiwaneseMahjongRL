@@ -73,3 +73,12 @@ export function tileElement(tile, ...marks) {
   element.innerHTML = `<svg viewBox="0 0 30 40" aria-hidden="true">${face(tile)}</svg>`;
   return element;
 }
+
+/** 看不到牌面的牌。 */
+export function backElement() {
+  const element = document.createElement("span");
+  element.className = "tile back";
+  element.setAttribute("role", "img");
+  element.setAttribute("aria-label", "蓋著的牌");
+  return element;
+}
