@@ -38,6 +38,6 @@ def rest_seconds(busy: float, percent: int) -> float:
 def pick(gpu_percent: int) -> Compute:
     if not torch.cuda.is_available():
         return Compute(torch.device("cpu"))
-    device = torch.device("cuda")
+    device = torch.device("cuda", 0)
     torch.cuda.set_per_process_memory_fraction(gpu_percent / 100, device)
     return Compute(device, gpu_percent)

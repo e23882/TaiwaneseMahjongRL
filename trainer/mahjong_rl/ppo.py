@@ -103,23 +103,23 @@ def _step(
         torch.from_numpy(v[rows]).to(compute.device)
         for v in (batch.actions, batch.log_probs, gains, batch.returns)
     )
+    optimizer.zero_grad(set_to_none=True)
     log_probs = actor(seen["planes"], seen["scalars"], seen["mask"])
-    value = critic(seen["planes"], seen["scalars"], seen["oracle_planes"], seen["oracle_scalars"])
     change = log_probs.gather(1, action[:, None]).squeeze(1) - old
     ratio = change.exp()
     clipped = ratio.clamp(1 - settings.clip, 1 + settings.clip)
     policy_loss = -torch.minimum(ratio * gain, clipped * gain).mean()
-    value_loss = F.smooth_l1_loss(value, target)
     entropy = -(log_probs.exp() * log_probs).sum(1).mean()
-    loss = policy_loss + 0.5 * value_loss - settings.entropy * entropy
-    optimizer.zero_grad(set_to_none=True)
-    loss.backward()
-    # 兩個網路互不相關，分開限制梯度大小
+    (policy_loss - settings.entropy * entropy).backward()
+    # 出牌網路的中間結果已釋放，再算評分網路，顯示卡記憶體只需一半
+    value = critic(seen["planes"], seen["scalars"], seen["oracle_planes"], seen["oracle_scalars"])
+    value_loss = F.smooth_l1_loss(value, target)
+    value_loss.backward()
     for network in (actor, critic):
         torch.nn.utils.clip_grad_norm_(network.parameters(), settings.max_grad_norm)
     optimizer.step()
     kl = (ratio - 1 - change).mean()
-    return tuple(torch.stack([policy_loss, value_loss, entropy, kl]).tolist())
+    return tuple(torch.stack([policy_loss, value_loss, entropy, kl]).detach().tolist())
 
 
 def update(

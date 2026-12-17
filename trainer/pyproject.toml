@@ -5,7 +5,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "tomli", "torch"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest<9"]
 examiners = ["numba"]
 
 [tool.pytest.ini_options]
