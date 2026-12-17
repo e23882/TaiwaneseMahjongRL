@@ -1,5 +1,7 @@
 [workspace]
-members = ["engine", "playground"]
+members = ["engine", "playground", "bindings"]
+# bindings 需要 Python 才能建置，平常的 cargo build、cargo test 不包含它
+default-members = ["engine", "playground"]
 resolver = "2"
 
 # 查表建立與對局都很吃運算，測試時也要最佳化

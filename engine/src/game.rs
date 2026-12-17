@@ -181,6 +181,10 @@ impl Game {
     pub fn is_locked(&self, seat: usize) -> bool {
         self.locked[seat]
     }
+    /// 出牌後 16 張狀態下聽的牌（位元遮罩）。
+    pub fn waits(&self, seat: usize) -> u64 {
+        self.waits[seat]
+    }
     pub fn draws_left(&self) -> usize {
         (self.tail - self.head).saturating_sub(RESERVED)
     }

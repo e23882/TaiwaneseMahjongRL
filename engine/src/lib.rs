@@ -4,6 +4,7 @@
 
 pub mod bots;
 pub mod claims;
+pub mod features;
 pub mod game;
 pub mod hand;
 pub mod match_state;

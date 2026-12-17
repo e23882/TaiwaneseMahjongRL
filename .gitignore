@@ -1,4 +1,6 @@
-target/
+*.pyd
 .venv/
 __pycache__/
 checkpoints/
+runs/
+target/

@@ -1,0 +1,17 @@
+[package]
+name = "bindings"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "mahjong_env"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+fastrand = "2"
+mahjong-engine = { path = "../engine" }
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
+rayon = "1"
