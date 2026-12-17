@@ -349,3 +349,47 @@ fn match_ends_after_four_rounds() {
     }
     assert!(m.finished());
 }
+
+#[test]
+fn no_kan_right_after_a_claim() {
+    // 座位 1 有四張 7 中，碰完 5 萬必須先出牌
+    let hands = [
+        HAS_5M,
+        "55m2468p258s4457777z",
+        READY,
+        "369m2357p258s223344z",
+    ];
+    let g = run(
+        game(hands, "6z", ""),
+        &[(0, A::Discard(t("5m"))), (1, A::Pon), (2, A::Pass)],
+    );
+    assert_eq!(g.actor(), Some(1));
+    assert_eq!(g.hand(1)[t("7z") as usize], 4);
+    let legal = g.legal_actions();
+    assert!(legal.iter().all(|a| matches!(a, A::Discard(_))));
+}
+
+#[test]
+fn winning_on_the_last_tile_scores_last_draw() {
+    // 把 8 萬換到最後一張可摸的位置，由座位 3 摸到；其餘時候摸什麼打什麼
+    let mut wall = stacked([JUNK0, J_A, J_B, READY], "", "");
+    let last = 144 - 16 - 1;
+    let found = (64..144).find(|&i| wall[i] == t("8m")).unwrap();
+    wall.swap(last, found);
+    let setup = Setup {
+        dealer: 0,
+        round_wind: 0,
+        streak: 0,
+    };
+    let mut g = Game::from_wall(Rules::default(), setup, wall).unwrap();
+    while g.draws_left() > 0 {
+        let seat = g.actor().unwrap();
+        let action = match g.observe(seat).drawn {
+            Some(tile) => A::Discard(tile),
+            None => A::Pass,
+        };
+        g = g.apply(action).unwrap();
+    }
+    let g = run(g, &[(3, A::Win)]);
+    assert_eq!(g.result().unwrap().tai.get(K::LastDraw), 1);
+}
