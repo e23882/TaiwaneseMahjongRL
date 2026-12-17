@@ -5,6 +5,7 @@ base = 100            # 底
 per_tai = 20          # 一台
 dealer = 1            # 莊家台
 streak = 2            # 每連莊一次增加的台數（連 N 拉 N）
+max_streak = 20       # 連莊超過這個次數就中止整將，資料不拿去訓練
 
 [tai]
 concealed = 1             # 門清（胡別人的牌）

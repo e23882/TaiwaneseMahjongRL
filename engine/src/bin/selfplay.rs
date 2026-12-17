@@ -38,6 +38,7 @@ fn stats(hands: u64, bot: &str) -> Result<(), String> {
     let (mut steps, mut tai_total, mut wins, mut longest) = (0u64, 0i64, 0u64, 0u32);
     let mut outcomes = [0u64; 5];
     let mut kinds = [0u64; TaiKind::COUNT];
+    let (mut matches, mut aborted) = (0u64, 0u64);
     let mut table = Match::new(Rules::default(), 0);
     for seed in 0..hands {
         let mut game = table.deal(seed);
@@ -57,6 +58,8 @@ fn stats(hands: u64, bot: &str) -> Result<(), String> {
         table = table.advance(result.payments, result.winner.map(|w| w as u8));
         longest = longest.max(table.streak);
         if table.finished() {
+            matches += 1;
+            aborted += table.aborted() as u64;
             table = Match::new(Rules::default(), 0);
         }
     }
@@ -83,6 +86,7 @@ fn stats(hands: u64, bot: &str) -> Result<(), String> {
         "胡牌平均 {:.2} 台（不含莊家台），最長連莊 {longest}",
         tai_total as f64 / wins.max(1) as f64
     );
+    println!("結束 {matches} 將，其中 {aborted} 將因連莊過多中止");
     for kind in TaiKind::ALL {
         println!(
             "  {} {:.3}%",

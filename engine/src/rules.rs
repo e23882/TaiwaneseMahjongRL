@@ -53,6 +53,8 @@ pub struct Rules {
     pub per_tai: i32,
     pub dealer: i32,
     pub streak: i32,
+    /// 連莊超過這個次數就中止整將。
+    pub max_streak: u32,
     tai: [u8; TaiKind::COUNT],
 }
 
@@ -63,6 +65,7 @@ struct RulesFile {
     per_tai: u16,
     dealer: u8,
     streak: u8,
+    max_streak: u16,
     tai: BTreeMap<String, u8>,
 }
 
@@ -91,6 +94,7 @@ impl Rules {
             per_tai: file.per_tai.into(),
             dealer: file.dealer.into(),
             streak: file.streak.into(),
+            max_streak: file.max_streak.into(),
             tai,
         })
     }

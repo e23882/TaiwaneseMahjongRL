@@ -393,3 +393,15 @@ fn winning_on_the_last_tile_scores_last_draw() {
     let g = run(g, &[(3, A::Win)]);
     assert_eq!(g.result().unwrap().tai.get(K::LastDraw), 1);
 }
+
+#[test]
+fn match_aborts_when_the_streak_exceeds_twenty() {
+    let mut m = Match::new(Rules::default(), 0);
+    for _ in 0..20 {
+        m = m.advance([0; 4], None);
+    }
+    assert_eq!(m.streak, 20);
+    assert!(!m.finished(), "連 20 仍要打");
+    let m = m.advance([0; 4], None);
+    assert!(m.aborted() && m.finished());
+}

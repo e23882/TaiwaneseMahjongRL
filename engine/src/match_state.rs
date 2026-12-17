@@ -1,4 +1,4 @@
-//! 一將：四圈，每圈四家各做一次莊；莊家胡牌或流局就連莊。
+//! 一將：四圈，每圈四家各做一次莊；莊家胡牌或流局就連莊。連莊次數超過上限時中止。
 use crate::game::{Game, Setup};
 use crate::rules::Rules;
 
@@ -29,8 +29,14 @@ impl Match {
         }
     }
 
+    /// 打完四圈，或已中止。
     pub fn finished(&self) -> bool {
-        self.round_wind == ROUNDS
+        self.round_wind == ROUNDS || self.aborted()
+    }
+
+    /// 連莊過多而中止。這一將的資料不可用於訓練。
+    pub fn aborted(&self) -> bool {
+        self.streak > self.rules.max_streak
     }
 
     pub fn setup(&self) -> Setup {
