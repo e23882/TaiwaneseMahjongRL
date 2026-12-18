@@ -57,6 +57,10 @@ cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速�
 對局結束前，伺服器不會送出別家手牌。對局存在 `runs/play`，關掉後可以繼續。
 AI 用 CPU 出牌，不佔訓練的顯示卡；需要先裝好 `trainer/.venv`（見「訓練」）。
 
+**提交進 repo 的模型**：`models/latest.pt` 是某個時期的 AI 本體（只含出牌網路，約 3.8 MB），
+成績與訓練量記在 `models/latest.json`。訓練中的完整資料在 `runs/`，不進版本控制。
+用 `mahjong_rl.storage.load` 讀取，內容與 `runs/main/snapshots` 裡的檔案相同。
+
 **AI 解說**：下場對打頁右側列出 AI 對每個合法選擇給的機率。輪到你時，顯示 AI 坐你的位置會怎麼選；
 這局打完後，點過程中的任一步，牌桌會回到那一步之前並攤開各家手牌，顯示當時出手那家的考慮
 （簡單玩家的位置改由 AI 示範）。對局中看不到電腦家的想法，以免透露它們的手牌。解說用的版本可以在面板上選。

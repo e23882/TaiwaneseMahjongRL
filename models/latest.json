@@ -1,0 +1,9 @@
+{
+  "iteration": 541,
+  "training_hours": 21.0,
+  "hands_played": 5602798,
+  "examiners": {
+    "efficiency": { "points_per_hand": 4.07, "error": 3.89, "hands": 8000 },
+    "winrate": { "points_per_hand": 1.88, "error": 3.99, "hands": 8000 }
+  }
+}
