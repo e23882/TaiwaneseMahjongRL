@@ -6,8 +6,8 @@
 
 1. **規則引擎、算台與測試**（完成）
 2. **可觀看的 playground**（完成；看牌局頁是簡單玩家對打，下場對打頁可以選 AI）
-3. **訓練程式**（程式完成，正式訓練尚未開始）
-4. 下場對打、AI 解說與訓練曲線
+3. **訓練程式**（完成，正式訓練進行中）
+4. **下場對打、AI 解說與訓練狀態頁**（完成）
 
 ## 執行
 
@@ -57,12 +57,17 @@ cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速�
 對局結束前，伺服器不會送出別家手牌。對局存在 `runs/play`，關掉後可以繼續。
 AI 用 CPU 出牌，不佔訓練的顯示卡；需要先裝好 `trainer/.venv`（見「訓練」）。
 
+**AI 解說**：下場對打頁右側列出 AI 對每個合法選擇給的機率。輪到你時，顯示 AI 坐你的位置會怎麼選；
+這局打完後，點過程中的任一步，牌桌會回到那一步之前並攤開各家手牌，顯示當時出手那家的考慮
+（簡單玩家的位置改由 AI 示範）。對局中看不到電腦家的想法，以免透露它們的手牌。解說用的版本可以在面板上選。
+
 | 檔案（`playground`） | 內容 |
 | --- | --- |
 | `src/simulate.rs` | 由編號重現對局 |
 | `src/replay.rs`、`src/narrate.rs` | 給網頁的每一步資料與過程文字 |
 | `src/finder.rs`、`src/rig.rs` | 找牌型、安排起手牌 |
-| `src/play.rs`、`src/opponents.rs` | 下場對打、選擇與連接 AI |
+| `src/play.rs`、`src/opponents.rs` | 下場對打、AI 解說、選擇與連接 AI |
+| `web/advice.js` | AI 解說面板 |
 | `src/live.rs`、`web/wall.js` | 訓練中的牌桌與縮圖 |
 | `src/training.rs` | 訓練狀態頁的資料 |
 | `src/routes.rs`、`src/main.rs` | 網址與伺服器 |

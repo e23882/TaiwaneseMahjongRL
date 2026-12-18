@@ -1,4 +1,6 @@
-"""替 playground 出牌：每行讀入一個局面，回覆一個動作。只用 CPU，不佔訓練的顯示卡。
+"""替 playground 出牌：每行讀入一個局面，回覆一個動作及各合法動作的機率。
+
+只用 CPU，不佔訓練的顯示卡。
 
 只讀 snapshots 裡的歷史版本。latest.pt 每輪都會被取代，讀取時可能讓訓練存檔失敗。
 """
@@ -16,20 +18,27 @@ import numpy as np
 import torch
 
 from . import storage
-from .compute import Compute
 from .model import KINDS, Actor
-from .rollout import Chooser, chooser
 
 THREADS = 2
 
 
 @lru_cache(maxsize=8)
-def load(path: Path) -> Chooser:
-    compute = Compute(torch.device("cpu"))
-    saved = storage.load(path, compute.device)
+def load(path: Path) -> Actor:
+    saved = storage.load(path, torch.device("cpu"))
     actor = Actor(**saved["model"])
     actor.load_state_dict(saved["actor"])
-    return chooser(actor.eval(), compute, greedy=True)
+    return actor.eval()
+
+
+@torch.no_grad()
+def probabilities(actor: Actor, observed: dict[str, np.ndarray]) -> list[dict]:
+    """合法動作與機率，由高到低；同機率時編號小的在前，與 argmax 選的一致。"""
+    inputs = [torch.from_numpy(observed[k]) for k in ("planes", "scalars", "mask")]
+    chances = actor(*inputs)[0].exp().tolist()
+    legal = np.flatnonzero(observed["mask"][0])
+    ranked = sorted(legal.tolist(), key=lambda a: (-chances[a], a))
+    return [{"action": a, "probability": chances[a]} for a in ranked]
 
 
 def answer(run: Path, request: dict) -> dict:
@@ -43,8 +52,8 @@ def answer(run: Path, request: dict) -> dict:
             "scalars": np.array(request["scalars"], np.float32).reshape(1, env.SCALARS),
             "mask": np.array(request["mask"], np.bool_).reshape(1, env.ACTIONS),
         }
-        actions, _ = load(run / "snapshots" / f"{version}.pt")(observed)
-        return {"action": int(actions[0])}
+        options = probabilities(load(run / "snapshots" / f"{version}.pt"), observed)
+        return {"action": options[0]["action"], "options": options}
     except Exception as error:  # 任何錯誤都要回覆，否則對方會一直等
         return {"error": f"{type(error).__name__}: {error}"}
 

@@ -1,7 +1,7 @@
 //! 真人下場：真人固定坐甲，其他三家是電腦。
 //!
 //! 對局只記種子與動作，伺服器重開後能重現並繼續。傳給網頁的內容不含別家手牌。
-use crate::opponents::Opponents;
+use crate::opponents::{Opponents, SIMPLE};
 use crate::replay::{frames, Frame, HandInfo, ResultView};
 use crate::simulate::{mix, Played};
 use mahjong_engine::claims::Action;
@@ -72,6 +72,34 @@ pub struct Move {
     action: usize,
 }
 
+/// 問 AI 某一步怎麼想。`turn` 是步數，等於目前步數時問的是眼前這一步。
+#[derive(Deserialize)]
+pub struct Ask {
+    id: String,
+    hand_index: usize,
+    turn: usize,
+    /// 解說用的版本；該家本身是 AI 時一律用它自己的版本。
+    version: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Explanation {
+    pub seat: usize,
+    pub version: String,
+    /// 是否就是坐在這一家的那個 AI。
+    pub own: bool,
+    pub options: Vec<Weighed>,
+    /// 這一步實際做的動作；眼前這一步還沒做時為 None。
+    pub chosen: Option<usize>,
+}
+
+#[derive(Serialize)]
+pub struct Weighed {
+    #[serde(flatten)]
+    pub choice: Choice,
+    pub probability: f64,
+}
+
 #[derive(Deserialize)]
 pub struct NextHand {
     id: String,
@@ -140,6 +168,46 @@ impl Room {
         }
         let next = session.next()?.run(&mut self.opponents)?;
         self.store(next)
+    }
+
+    /// 對局中只能問自己的決定，免得透露別家手牌；這局打完後每一步都能問。
+    pub fn explain(&mut self, request: Ask) -> Result<Explanation, String> {
+        let session = self.session(&request.id)?;
+        let played = &session.played;
+        if session.hand_index() != request.hand_index {
+            return Err("只能看目前這一局，請重新整理".into());
+        }
+        let game = match request.turn {
+            0 => &played.start,
+            turn => &played.steps.get(turn - 1).ok_or("沒有這一步")?.1,
+        };
+        let seat = game.actor().ok_or("這一步沒有人要做決定")?;
+        if seat != HUMAN && played.last().result().is_none() {
+            return Err("這局打完才能看電腦的想法".into());
+        }
+        let seated = (seat != HUMAN).then(|| &session.record.opponents[seat - 1]);
+        let own = seated.filter(|&who| who != SIMPLE).cloned();
+        let version = match (&own, request.version) {
+            (Some(who), _) => who.clone(),
+            (None, Some(asked)) if asked != SIMPLE && self.opponents.exists(&asked)? => asked,
+            (None, Some(asked)) => return Err(format!("沒有這個版本：{asked}")),
+            (None, None) => self.opponents.newest()?,
+        };
+        let weighed = self.opponents.weigh(&version, game)?;
+        let chosen = played.steps.get(request.turn);
+        Ok(Explanation {
+            seat,
+            own: own.is_some(),
+            options: weighed
+                .into_iter()
+                .map(|(action, probability)| Weighed {
+                    choice: describe(game, action),
+                    probability,
+                })
+                .collect(),
+            chosen: chosen.map(|&(action, _)| action_index(game, action)),
+            version,
+        })
     }
 
     fn session(&mut self, id: &str) -> Result<Session, String> {
@@ -241,7 +309,8 @@ impl Session {
             hand_index: self.hand_index(),
             turn: self.played.steps.len(),
             hand: HandInfo::new(&self.played.before),
-            frames: frames(&self.played, Some(HUMAN)),
+            // 打完後攤開每家每一步的手牌，方便看 AI 解說
+            frames: frames(&self.played, (!over).then_some(HUMAN)),
             choices: choices(self.played.last()),
             result: over.then(|| ResultView::new(&self.played)),
             match_over: over && self.played.after().finished(),
@@ -253,25 +322,27 @@ fn choices(game: &Game) -> Vec<Choice> {
     if game.actor() != Some(HUMAN) {
         return Vec::new();
     }
+    let legal = game.legal_actions();
+    legal.iter().map(|&action| describe(game, action)).collect()
+}
+
+fn describe(game: &Game, action: Action) -> Choice {
     let offered = match *game.phase() {
         Phase::Claim { tile, .. } => vec![tile],
         _ => Vec::new(),
     };
-    let describe = |&action: &Action| {
-        let (kind, tiles) = match action {
-            Action::Discard(tile) => ("discard", vec![tile]),
-            Action::ConcealedKan(tile) | Action::AddedKan(tile) => ("kan", vec![tile]),
-            Action::Chi(start) => ("chi", vec![start, start + 1, start + 2]),
-            Action::Pon => ("pon", offered.clone()),
-            Action::OpenKan => ("kan", offered.clone()),
-            Action::Win => ("win", offered.clone()),
-            Action::Pass => ("pass", Vec::new()),
-        };
-        Choice {
-            index: action_index(game, action),
-            kind,
-            tiles,
-        }
+    let (kind, tiles) = match action {
+        Action::Discard(tile) => ("discard", vec![tile]),
+        Action::ConcealedKan(tile) | Action::AddedKan(tile) => ("kan", vec![tile]),
+        Action::Chi(start) => ("chi", vec![start, start + 1, start + 2]),
+        Action::Pon => ("pon", offered.clone()),
+        Action::OpenKan => ("kan", offered),
+        Action::Win => ("win", offered),
+        Action::Pass => ("pass", Vec::new()),
     };
-    game.legal_actions().iter().map(describe).collect()
+    Choice {
+        index: action_index(game, action),
+        kind,
+        tiles,
+    }
 }

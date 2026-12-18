@@ -40,6 +40,7 @@ pub fn handle(url: &str) -> Reply {
         "/play.css" => return asset(CSS, include_str!("../web/play.css")),
         "/play.js" => return asset(JS, include_str!("../web/play.js")),
         "/board.js" => return asset(JS, include_str!("../web/board.js")),
+        "/advice.js" => return asset(JS, include_str!("../web/advice.js")),
         "/api/live" => query
             .text("since")
             .map_or(Ok(0.0), |t| {
@@ -65,20 +66,22 @@ pub fn handle(url: &str) -> Reply {
 /// 真人下場的對局。不是這類網址時為 None。
 pub fn handle_play(room: &mut Room, url: &str, body: Option<&[u8]>) -> Option<Reply> {
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
-    let view = match (path, body) {
+    let ok = |view| json(200, &view);
+    let answer = match (path, body) {
         ("/api/play", None) => Query(query)
             .text("id")
             .ok_or_else(|| "缺少參數 id".to_string())
-            .and_then(|id| room.view(id)),
-        ("/api/play/new", Some(body)) => parse(body).and_then(|r| room.create(r)),
-        ("/api/play/act", Some(body)) => parse(body).and_then(|r| room.act(r)),
-        ("/api/play/next", Some(body)) => parse(body).and_then(|r| room.next_hand(r)),
+            .and_then(|id| room.view(id))
+            .map(ok),
+        ("/api/play/new", Some(body)) => parse(body).and_then(|r| room.create(r)).map(ok),
+        ("/api/play/act", Some(body)) => parse(body).and_then(|r| room.act(r)).map(ok),
+        ("/api/play/next", Some(body)) => parse(body).and_then(|r| room.next_hand(r)).map(ok),
+        ("/api/play/explain", Some(body)) => parse(body)
+            .and_then(|r| room.explain(r))
+            .map(|e| json(200, &e)),
         _ => return None,
     };
-    Some(match view {
-        Ok(view) => json(200, &view),
-        Err(message) => error(400, &message),
-    })
+    Some(answer.unwrap_or_else(|message| error(400, &message)))
 }
 
 fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, String> {

@@ -73,6 +73,42 @@ impl Opponents {
         if who == SIMPLE {
             return Ok(bots::greedy(game, &mut fastrand::Rng::new()));
         }
+        let reply = self.consult(who, game)?;
+        let index = reply["action"].as_u64().ok_or("AI 的回覆格式不正確")?;
+        action_from_index(game, index as usize)
+            .ok_or_else(|| format!("AI 選了不合法的動作 {index}"))
+    }
+
+    /// 訓練版本 `who` 對每個合法動作給的機率，由高到低。
+    pub fn weigh(&mut self, who: &str, game: &Game) -> Result<Vec<(Action, f64)>, String> {
+        if who == SIMPLE {
+            return Err("簡單玩家不是 AI，沒有機率可看".into());
+        }
+        let reply = self.consult(who, game)?;
+        let options = reply["options"].as_array().ok_or("AI 的回覆格式不正確")?;
+        options
+            .iter()
+            .map(|option| {
+                let index = option["action"].as_u64().ok_or("AI 的回覆格式不正確")?;
+                let chance = option["probability"]
+                    .as_f64()
+                    .ok_or("AI 的回覆格式不正確")?;
+                let action = action_from_index(game, index as usize)
+                    .ok_or_else(|| format!("AI 給了不合法的動作 {index}"))?;
+                Ok((action, chance))
+            })
+            .collect()
+    }
+
+    /// 最新的訓練版本。
+    pub fn newest(&self) -> Result<String, String> {
+        let newest = versions(&self.run)?.into_iter().next();
+        newest
+            .map(|v| v.key)
+            .ok_or_else(|| "還沒有訓練版本，練滿 1 小時後才會有".into())
+    }
+
+    fn consult(&mut self, who: &str, game: &Game) -> Result<Value, String> {
         let mut planes = vec![0u8; PLANES * KINDS];
         let mut scalars = vec![0f32; SCALARS];
         let mut mask = vec![false; ACTIONS];
@@ -80,12 +116,10 @@ impl Opponents {
         encode_mask(game, &mut mask);
         let request = json!({ "version": who, "planes": planes, "scalars": scalars, "mask": mask });
         let reply = self.ask(&request)?;
-        if let Some(message) = reply["error"].as_str() {
-            return Err(format!("AI 無法出牌：{message}"));
+        match reply["error"].as_str() {
+            Some(message) => Err(format!("AI 無法出牌：{message}")),
+            None => Ok(reply),
         }
-        let index = reply["action"].as_u64().ok_or("AI 的回覆格式不正確")?;
-        action_from_index(game, index as usize)
-            .ok_or_else(|| format!("AI 選了不合法的動作 {index}"))
     }
 
     fn ask(&mut self, request: &Value) -> Result<Value, String> {

@@ -203,3 +203,17 @@ def test_playground_gets_a_legal_move_or_the_reason(tmp_path):
     assert request["mask"][answer(tmp_path, request)["action"]]
     for bad in ({**request, "version": "0000002"}, {**request, "version": "../x"}, {}):
         assert "error" in answer(tmp_path, bad)
+
+
+def test_playground_gets_every_legal_choice_with_its_probability(tmp_path):
+    actor = Actor(**vars(SMALL.model))
+    storage.save(tmp_path / "snapshots" / "0000001.pt", {"model": vars(SMALL.model), "actor": actor.state_dict()})
+    observed = env.Tables([5], True, 1).observe(False)
+    request = {"version": "0000001", **{k: observed[k][0].tolist() for k in ("planes", "scalars", "mask")}}
+    reply = answer(tmp_path, request)
+    options = reply["options"]
+    legal = [i for i, ok in enumerate(request["mask"]) if ok]
+    assert sorted(o["action"] for o in options) == legal
+    assert abs(sum(o["probability"] for o in options) - 1) < 1e-5
+    assert [o["probability"] for o in options] == sorted((o["probability"] for o in options), reverse=True)
+    assert reply["action"] == options[0]["action"]

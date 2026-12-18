@@ -28,6 +28,8 @@ pub struct HandInfo {
 #[derive(Serialize)]
 pub struct Frame {
     pub log: Vec<String>,
+    /// 造成這一格的是第幾步（從 0 起算）；開局那格為 None。
+    pub step: Option<usize>,
     /// 該做決定的人。
     pub actor: Option<usize>,
     pub draws_left: usize,
@@ -167,26 +169,27 @@ pub fn outcome_label(outcome: u8) -> &'static str {
 /// `viewer` 有值時，牌局結束前只含該座位看得到的內容。
 pub fn frames(played: &Played, viewer: Option<usize>) -> Vec<Frame> {
     let opening = narrate::opening(&played.start, viewer);
-    let mut frames = vec![frame(&played.start, opening, viewer)];
+    let mut frames = vec![frame(&played.start, opening, None, viewer)];
     let mut before = &played.start;
-    for (action, after) in &played.steps {
+    for (step, (action, after)) in played.steps.iter().enumerate() {
         let log = narrate::step(before, *action, after, viewer);
         // 沒有人吃碰的詢問過程不單獨成一格
         if !log.is_empty() {
-            frames.push(frame(after, log, viewer));
+            frames.push(frame(after, log, Some(step), viewer));
         }
         before = after;
     }
     frames
 }
 
-fn frame(game: &Game, log: Vec<String>, viewer: Option<usize>) -> Frame {
+fn frame(game: &Game, log: Vec<String>, step: Option<usize>, viewer: Option<usize>) -> Frame {
     // 結束後攤牌
     let viewer = viewer.filter(|_| game.result().is_none());
     let claiming = matches!(game.phase(), Phase::Claim { .. });
     let is_other = |seat: usize| viewer.is_some_and(|v| v != seat);
     Frame {
         log,
+        step,
         // 別家正在考慮吃碰胡，等於透露手牌
         actor: game.actor().filter(|&seat| !(claiming && is_other(seat))),
         draws_left: game.draws_left(),

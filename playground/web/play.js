@@ -2,16 +2,21 @@ import {
   PLACES, PLAYERS, WINDS, drawResult, drawRiver, drawSeat, handTitle, node, request, signed,
 } from "/board.js";
 import { tileElement } from "/tiles.js";
+import { drawAdvice } from "/advice.js";
 
 const HUMAN = 0;
 const SIMPLE = "greedy";
 const SAVED = "mahjong-play-id";
+const ADVICE = "mahjong-play-advice";
+const ADVISOR = "mahjong-play-advisor";
 const KINDS = { chi: "吃", pon: "碰", kan: "槓", win: "胡", pass: "過" };
 const $ = (id) => document.getElementById(id);
 
-/** view: 伺服器給的牌局；shown: 已播到第幾格；busy: 等待伺服器。 */
-let state = { view: null, shown: 0, busy: false, names: {} };
+/** view: 伺服器給的牌局；shown: 已播到第幾格；busy: 等待伺服器；focus: 這局打完後選來看解說的那一格。 */
+let state = { view: null, shown: 0, busy: false, focus: null };
 let timer = null;
+/** 問過的解說，鍵為「對局|局|步|版本」，值為 { data } 或 { error }；問題中為 null。 */
+const explained = new Map();
 
 function update(change) {
   state = { ...state, ...change };
@@ -37,6 +42,7 @@ async function send(path, body) {
     const view = await request(path, body);
     notify("");
     const same = state.view?.id === view.id && state.view.hand_index === view.hand_index;
+    if (!same) state = { ...state, focus: null };
     show(view, same ? state.shown : 0);
   } catch (error) {
     notify(explain(error));
@@ -79,9 +85,10 @@ function nextHand() {
 function draw() {
   const { view, shown, busy } = state;
   if (!view) return;
-  const frame = view.frames[shown];
   const ready = caughtUp() && !busy;
   const result = caughtUp() ? view.result : null;
+  // 看解說時，牌桌回到做決定之前
+  const frame = view.frames[result && state.focus != null ? state.focus - 1 : shown];
   const choices = ready ? view.choices : [];
   const discards = new Map(choices.filter((c) => c.kind === "discard").map((c) => [c.tiles[0], c.index]));
   const pick = (tile, mark = "") => {
@@ -102,10 +109,91 @@ function draw() {
   $("title").textContent = `第 ${view.hand_index + 1} 局 ${handTitle(view)}`;
   $("result").hidden = !result;
   if (result) drawResult($("result"), result, view);
-  $("log").replaceChildren(...view.frames.slice(0, shown + 1).map((f) => node("li", { textContent: f.log.join("，") })));
-  $("log").lastChild.scrollIntoView({ block: "nearest" });
+  drawLog(result);
   drawActions(choices, result);
+  drawExplanation(names, choices, result);
 }
+
+/** 這局打完後，每一步都可以點來看解說。 */
+function drawLog(result) {
+  const { view, shown, focus } = state;
+  const line = (frame, index) => {
+    const text = frame.log.join("，");
+    if (!result || frame.step == null) return node("li", { textContent: text });
+    const button = node("button", { textContent: text, onclick: () => update({ focus: index }) });
+    if (index === focus) button.setAttribute("aria-current", "step");
+    return node("li", {}, button);
+  };
+  $("log").replaceChildren(...view.frames.slice(0, shown + 1).map(line));
+  if (focus == null) $("log").lastChild.scrollIntoView({ block: "nearest" });
+}
+
+// ---- AI 解說 ----
+
+const adviceOn = () => localStorage.getItem(ADVICE) !== "off";
+
+function versionName(key) {
+  return `AI（練 ${Number(key)} 輪）`;
+}
+
+function explanationTitle(data, names, now) {
+  const ai = versionName(data.version);
+  if (now) return `${ai}坐你的位置會這樣選：`;
+  if (data.own) return `${names[data.seat]} 當時的考慮：`;
+  return `${names[data.seat]} 的這一步，換 ${ai} 會這樣選：`;
+}
+
+/** 輪到自己時解說眼前這一步；這局打完後解說點選的那一步。 */
+function drawExplanation(names, choices, result) {
+  const panel = $("advice");
+  panel.hidden = !adviceOn();
+  if (panel.hidden) return;
+  const { view, focus } = state;
+  let turn = null;
+  if (result && focus != null) turn = view.frames[focus].step;
+  else if (choices.length) turn = view.turn;
+  if (turn == null) {
+    const hint = result ? "點下方過程中的任一步，看 AI 當時怎麼想；牌桌會回到那一步之前。" : "輪到你時，這裡會顯示 AI 對每個選擇的機率。";
+    drawAdvice(panel, { hint });
+    return;
+  }
+  const version = $("advisor").value;
+  const key = [view.id, view.hand_index, turn, version].join("|");
+  if (!explained.has(key)) ask(key, { id: view.id, hand_index: view.hand_index, turn, version: version || null });
+  const found = explained.get(key);
+  if (!found) drawAdvice(panel, { loading: true });
+  else if (found.error) drawAdvice(panel, { error: found.error });
+  else drawAdvice(panel, { title: explanationTitle(found.data, names, turn === view.turn && !result), data: found.data });
+}
+
+async function ask(key, body) {
+  explained.set(key, null);
+  try {
+    explained.set(key, { data: await request("/api/play/explain", body) });
+  } catch (error) {
+    explained.set(key, { error: explain(error) });
+  }
+  draw();
+}
+
+/** 解說版本清單：預設最新。 */
+function fillAdvisor(versions) {
+  const saved = localStorage.getItem(ADVISOR) ?? "";
+  const options = [node("option", { value: "", textContent: "最新版本" }),
+    ...versions.map((v) => node("option", { value: v.key, textContent: versionLabel(v) }))];
+  $("advisor").replaceChildren(...options);
+  $("advisor").value = versions.some((v) => v.key === saved) ? saved : "";
+}
+
+$("advisor").onchange = () => {
+  localStorage.setItem(ADVISOR, $("advisor").value);
+  draw();
+};
+$("advice-on").checked = adviceOn();
+$("advice-on").onchange = () => {
+  localStorage.setItem(ADVICE, $("advice-on").checked ? "on" : "off");
+  draw();
+};
 
 function drawActions(choices, result) {
   const { view, busy } = state;
@@ -133,7 +221,7 @@ function drawActions(choices, result) {
 
 // ---- 選對手 ----
 
-const shortName = (key) => (key === SIMPLE ? "簡單玩家" : `AI（練 ${Number(key)} 輪）`);
+const shortName = (key) => (key === SIMPLE ? "簡單玩家" : versionName(key));
 
 function versionLabel({ iteration, hours }) {
   const time = hours == null ? "" : `，練 ${hours < 1 ? `${Math.round(hours * 60)} 分鐘` : `${hours.toFixed(1)} 小時`}`;
@@ -144,6 +232,7 @@ async function openSetup() {
   clearTimeout(timer);
   try {
     const versions = await request("/api/versions");
+    fillAdvisor(versions);
     const options = () => [
       ...versions.map((v, i) => node("option", { value: v.key, textContent: versionLabel(v) + (i ? "" : "（最新）") })),
       node("option", { value: SIMPLE, textContent: "簡單玩家（只求湊牌）" }),
@@ -180,5 +269,6 @@ async function resume() {
 }
 $("resume").onclick = resume;
 
+request("/api/versions").then(fillAdvisor).catch(() => fillAdvisor([]));
 if (localStorage.getItem(SAVED)) resume();
 else openSetup();

@@ -13,6 +13,7 @@
     <nav class="links" aria-label="頁面"><a href="/">看牌局</a><a href="/replay">範例牌局</a><a href="/play">下場對打</a><a href="/training">訓練狀態</a></nav>
     <strong id="title">下場對打</strong>
     <span class="links">
+      <label><input type="checkbox" id="advice-on"> AI 解說</label>
       <label>電腦出牌速度 <select id="speed">
         <option value="1000">慢</option>
         <option value="500" selected>中</option>
@@ -50,6 +51,10 @@
     </section>
     <aside>
       <section id="result" hidden></section>
+      <section id="advice" aria-label="AI 解說" aria-live="polite">
+        <h2>AI 解說 <select id="advisor" aria-label="解說用的 AI 版本"></select></h2>
+        <div class="content"></div>
+      </section>
       <ol id="log" aria-label="過程"></ol>
     </aside>
   </main>
