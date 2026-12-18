@@ -98,6 +98,7 @@ def test_train_saves_and_resumes(tmp_path: Path):
         record = trainer.iterate()
         trainer.save()
     assert record["decisions"] > 0 and "greedy_points" in record
+    assert record["learning_rate"] == ppo.learning_rate(SMALL.ppo, trainer.progress.hands - record["hands"])
     assert len(storage.snapshots(tmp_path)) == 2
     again = Trainer(SMALL, tmp_path, CPU, 1)
     assert again.progress == trainer.progress
@@ -166,9 +167,25 @@ def test_pending_prefers_new_versions(tmp_path: Path):
     assert jobs == [("0000002", "winrate"), ("0000001", "efficiency"), ("0000001", "winrate")]
 
 
+def test_learning_rate_eases_down_by_hands_played():
+    settings = replace(CFG.ppo, learning_rate=4e-4, final_learning_rate=1e-4, decay_start_hands=100, decay_end_hands=300)
+    rate = lambda hands: ppo.learning_rate(settings, hands)
+    assert rate(0) == rate(100) == 4e-4
+    assert rate(300) == rate(10**9) == 1e-4
+    assert rate(200) == pytest.approx(2.5e-4)
+    rates = [rate(h) for h in range(100, 301, 10)]
+    assert rates == sorted(rates, reverse=True)
+    assert rate(110) > 3.95e-4, "前期幾乎不降"
+
+
 def test_config_rejects_mistakes():
     text = config.DEFAULT.read_text(encoding="utf-8")
-    for old, new in (("clip =", "clipp ="), ("light_gpu_percent = 80", "light_gpu_percent = 0")):
+    for old, new in (
+        ("clip =", "clipp ="),
+        ("light_gpu_percent = 80", "light_gpu_percent = 0"),
+        ("final_learning_rate = 3e-5", "final_learning_rate = 3e-3"),
+        ("decay_end_hands = 500_000_000", "decay_end_hands = 1"),
+    ):
         assert old in text
         with pytest.raises(ValueError):
             config.parse(text.replace(old, new))

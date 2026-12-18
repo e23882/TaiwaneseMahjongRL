@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -151,3 +152,13 @@ def update(
     names = ("policy_loss", "value_loss", "entropy", "kl")
     explained = 1 - np.var(batch.advantages) / (np.var(batch.returns) + 1e-8)
     return dict(zip(names, np.mean(logs, 0).tolist())) | {"explained": float(explained)}
+
+
+def learning_rate(settings: Ppo, hands: int) -> float:
+    """依累計局數，從 learning_rate 以餘弦曲線降到 final_learning_rate。"""
+    span = settings.decay_end_hands - settings.decay_start_hands
+    done = min(max((hands - settings.decay_start_hands) / span, 0.0), 1.0)
+    if done == 1.0:
+        return settings.final_learning_rate
+    eased = (1 + math.cos(math.pi * done)) / 2
+    return settings.final_learning_rate + (settings.learning_rate - settings.final_learning_rate) * eased

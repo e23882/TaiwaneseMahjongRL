@@ -41,6 +41,9 @@ class SelfPlay:
 @dataclass(frozen=True)
 class Ppo:
     learning_rate: float
+    final_learning_rate: float
+    decay_start_hands: int
+    decay_end_hands: int
     clip: float
     entropy: float
     gae_lambda: float
@@ -102,6 +105,11 @@ def parse(text: str) -> Config:
     for percent in _percents(schedule):
         if not 1 <= percent <= 100:
             raise ValueError("CPU 與顯示卡的比例必須是 1 到 100")
+    ppo = config.ppo
+    if not 0 < ppo.final_learning_rate <= ppo.learning_rate:
+        raise ValueError("final_learning_rate 必須大於 0，且不大於 learning_rate")
+    if not 0 <= ppo.decay_start_hands < ppo.decay_end_hands:
+        raise ValueError("decay_start_hands 必須小於 decay_end_hands")
     if not 0 <= config.selfplay.old_seats <= 3:
         raise ValueError("old_seats 必須是 0 到 3，至少留一家給目前版本")
     return config

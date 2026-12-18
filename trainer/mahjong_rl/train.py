@@ -73,8 +73,6 @@ class Trainer:
         self.actor.load_state_dict(saved["actor"])
         self.critic.load_state_dict(saved["critic"])
         self.optimizer.load_state_dict(saved["optimizer"])
-        for group in self.optimizer.param_groups:
-            group["lr"] = self.cfg.ppo.learning_rate
         fields = saved["progress"]
         self.progress = Progress(**{**fields, "draw_rates": tuple(fields["draw_rates"])})
 
@@ -118,6 +116,9 @@ class Trainer:
         stats = summarize(hands)
         batch = ppo.make_batch(steps, count, self.critic, self.cfg.ppo, self.compute)
         del steps
+        rate = ppo.learning_rate(self.cfg.ppo, self.progress.hands)
+        for group in self.optimizer.param_groups:
+            group["lr"] = rate
         losses = {}
         # 整輪都因連莊過多而作廢時，沒有資料可更新
         if len(batch):
@@ -135,6 +136,7 @@ class Trainer:
             "play_seconds": played - start,
             "update_seconds": end - played,
             "aborted_matches": sum(hand.aborted for hand in hands),
+            "learning_rate": rate,
             **stats,
             **losses,
         }

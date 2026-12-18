@@ -10,6 +10,7 @@ const percent = (value) => `${(value * 100).toFixed(value > 0 && value < 0.1 ? 1
 const points = (value) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(0)}`;
 const whole = (value) => Math.round(value).toLocaleString("zh-TW");
 const decimal = (value) => value.toFixed(1);
+const rate = (value) => (value === 0 ? "0" : value.toExponential(1).replace("e-", " × 10⁻").replace(/⁻(\d)$/, (_, d) => `⁻${"⁰¹²³⁴⁵⁶⁷⁸⁹"[d]}`));
 const hours = (value) => `${+value.toFixed(value < 10 ? 2 : 1)} 小時`;
 
 function duration(seconds) {
@@ -65,6 +66,7 @@ function drawTiles(latest) {
     stat("累計局數", whole(latest.total_hands), `第 ${whole(latest.iteration)} 輪`),
     stat("累計訓練", hours(latest.hours), "不含暫停的時間"),
     stat("因連莊過多作廢", practice ? "不適用" : `${latest.aborted_matches} 將`, practice ? "打整將後才會發生" : "最近一輪"),
+    stat("學習率", latest.learning_rate == null ? "3.0 × 10⁻⁴" : rate(latest.learning_rate), "依累計局數慢慢調降"),
   );
 }
 
@@ -91,6 +93,10 @@ function drawCharts(history, evals) {
   });
   lineChart($("greedy"), [series("平均得分", "greedy_points", "greedy_error")], {
     label: "對簡單玩家的平均得分", format: points, formatX: hours, reference: even, empty: "第 20 輪後才有第一筆",
+  });
+  lineChart($("rate"), [series("學習率", "learning_rate")], {
+    label: "學習率隨訓練時數的變化", format: rate, formatX: hours, include: [0],
+    empty: "重新啟動訓練後才有紀錄；之前固定為 3.0 × 10⁻⁴",
   });
   lineChart($("examiners"), [examiner("efficiency"), examiner("winrate")], {
     label: "對考官的平均得分", format: points, formatX: hours, reference: even, empty: "平日 17:00 後或週末才會開始評測",

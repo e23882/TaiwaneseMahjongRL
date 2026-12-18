@@ -22,7 +22,10 @@ old_table_rate = 0.2           # 讓舊版本上桌的比例
 old_seats = 2                  # 這些桌中由舊版本坐的家數
 
 [ppo]
-learning_rate = 3e-4
+learning_rate = 3e-4            # 起始學習率
+final_learning_rate = 3e-5      # 依累計局數以餘弦曲線降到此值：前期幾乎不降，後期慢慢降
+decay_start_hands = 5_000_000
+decay_end_hands = 500_000_000   # 約在 2027 年 2 月底達到
 clip = 0.2
 entropy = 0.01
 gae_lambda = 0.95
