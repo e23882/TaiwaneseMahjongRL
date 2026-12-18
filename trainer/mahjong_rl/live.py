@@ -10,6 +10,8 @@ from pathlib import Path
 import mahjong_env as env
 import numpy as np
 
+from .rollout import EXPLOITER, OLD
+
 MAX_TABLES = 256  # 單局練習時桌數更多，只輸出前面這些
 INTERVAL_SECONDS = 1.0
 WATCHED_SECONDS = 10.0  # playground 有人看時，會持續更新 WATCHING 的時間
@@ -18,10 +20,11 @@ WATCHED_SECONDS = 10.0  # playground 有人看時，會持續更新 WATCHING 的
 class Broadcast:
     """每輪建立一個；`update` 在每一步之後呼叫，`finish` 在這輪打完時呼叫。"""
 
-    def __init__(self, run: Path, iteration: int, stage: str, old_seats: np.ndarray) -> None:
+    def __init__(self, run: Path, iteration: int, stage: str, owners: np.ndarray) -> None:
         self.run = run
         self.about = {"iteration": iteration, "stage": stage}
-        self.old_seats = old_seats[:MAX_TABLES].tolist()
+        shown = owners[:MAX_TABLES]
+        self.seats = {"old_seats": (shown == OLD).tolist(), "exploiter_seats": (shown == EXPLOITER).tolist()}
         self.next_at = 0.0
 
     def update(self, tables: "env.Tables") -> None:
@@ -47,7 +50,7 @@ class Broadcast:
             **self.about,
             "time": time.time(),
             "phase": phase,
-            "old_seats": self.old_seats,
+            **self.seats,
             "tables": tables.snapshot(MAX_TABLES),
         }
         path = self.run / "live.json"

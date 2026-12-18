@@ -22,6 +22,7 @@
 ## 訓練
 
 - [ ] 2026-12-21（週一）檢查成績：對考官的平均得分仍在每局 +5 點以內，就依序考慮調低學習率、增加舊版本上桌比例、加大模型（加大模型要從頭練）
+- [ ] 2026-12-21 看完成績後開啟對手池偏重挑選與 exploiter：`config.toml` 改 `pool_temperature = 10`、`exploiter_table_rate = 0.5`，再暫停並繼續訓練
 - [ ] 視需要更新 repo 裡的 `models/latest.pt` 與 `models/latest.json`
 
 ## 其他

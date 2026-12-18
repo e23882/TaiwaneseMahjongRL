@@ -18,6 +18,10 @@ OBSERVED = ("planes", "scalars", "mask", "oracle_planes", "oracle_scalars")
 # 輸入觀察資料，回傳每列的 (動作, 對數機率)
 Chooser = Callable[[dict[str, np.ndarray]], tuple[np.ndarray, np.ndarray]]
 
+# 座位由誰出牌：目前版本、對手池裡的舊版本、專找弱點的 exploiter
+MAIN, OLD, EXPLOITER = 0, 1, 2
+LEARNERS = (MAIN, EXPLOITER)  # 會從這些座位的決定學習
+
 
 @dataclass(frozen=True)
 class Hand:
@@ -32,6 +36,19 @@ class Hand:
     tai: int
     aborted: bool
     payments: tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """一步裡所有要做決定的列；kept 只保留會學習的一方的觀察資料。"""
+
+    tables: np.ndarray
+    seats: np.ndarray
+    owners: np.ndarray
+    kept: dict[int, dict[str, np.ndarray]]
+    actions: np.ndarray
+    log_probs: np.ndarray
+    hands: tuple[Hand, ...]  # 這一步之後結束的局
 
 
 @dataclass(frozen=True)
@@ -66,39 +83,60 @@ def chooser(actor: Actor, compute: Compute, greedy: bool = False) -> Chooser:
 
 def play(
     tables: "env.Tables",
-    current: Chooser,
-    old: Chooser | None,
-    old_seats: np.ndarray,
+    players: dict[int, Chooser],
+    owners: np.ndarray,
     watch: Callable[["env.Tables"], None] = lambda tables: None,
-) -> list[Step]:
-    """打到所有牌桌結束。old_seats[桌, 座位] 為真的位置由舊版本出牌；watch 在每一步之後呼叫。"""
-    steps = []
+) -> list[Turn]:
+    """打到所有牌桌結束。owners[桌, 座位] 是由 players 裡哪一方出牌；watch 在每一步之後呼叫。"""
+    missing = set(np.unique(owners).tolist()) - players.keys()
+    if missing:
+        raise ValueError(f"座位上有沒指定出牌程式的一方：{sorted(missing)}")
+    turns = []
     while len(tables):
         index, seats = tables.actors()
         observed = tables.observe(True)
-        is_old = old_seats[index, seats]
+        who = owners[index, seats]
         actions = np.empty(len(index), np.int64)
         log_probs = np.zeros(len(index), np.float32)
         kept = {}
-        for choose, rows in ((current, ~is_old), (old, is_old)):
+        for side, choose in players.items():
+            rows = who == side
             if not rows.any():
                 continue
-            part = {k: v[rows] for k, v in observed.items()} if not rows.all() else observed
+            part = observed if rows.all() else {k: v[rows] for k, v in observed.items()}
             actions[rows], log_probs[rows] = choose(part)
-            if choose is current:
-                kept = part
+            if side in LEARNERS:
+                kept[side] = part
         hands = tuple(Hand(*row) for row in tables.step(actions))
-        steps.append(Step(index, seats, ~is_old, kept, actions, log_probs, hands))
+        turns.append(Turn(index, seats, who, kept, actions, log_probs, hands))
         watch(tables)
-    return steps
+    return turns
 
 
-def assign_old_seats(
-    rng: np.random.Generator, tables: int, table_rate: float, seats: int
+def steps_for(turns: list[Turn], side: int) -> list[Step]:
+    """從某一方的角度整理：learner 標出它做的決定。"""
+    return [
+        Step(t.tables, t.seats, t.owners == side, t.kept.get(side, {}), t.actions, t.log_probs, t.hands)
+        for t in turns
+    ]
+
+
+def assign_seats(
+    rng: np.random.Generator, tables: int, old_rate: float, old_seats: int, exploiter_rate: float
 ) -> np.ndarray:
-    """隨機挑一部分牌桌，讓舊版本坐其中幾家。"""
+    """回傳 [桌, 座位] 的出牌方。
+
+    exploiter_rate 比例的牌桌由 exploiter 坐 1 家；另外 old_rate 比例的牌桌由舊版本坐 old_seats 家；
+    其餘都是目前版本。
+    """
+    pick = rng.random(tables)
     order = np.argsort(rng.random((tables, 4)), 1)
-    return (order < seats) & (rng.random(tables) < table_rate)[:, None]
+    exploited = pick < exploiter_rate
+    old = (pick >= exploiter_rate) & (pick < exploiter_rate + old_rate)
+    owners = np.full((tables, 4), MAIN, np.int8)
+    owners[(order < old_seats) & old[:, None]] = OLD
+    owners[(order == 0) & exploited[:, None]] = EXPLOITER
+    return owners
 
 
 def summarize(hands: list[Hand]) -> dict[str, float]:

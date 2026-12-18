@@ -84,6 +84,12 @@ async function refreshDetail() {
   drawDetail();
 }
 
+/** 不是目前版本的座位要標出來。 */
+function seatNote(view, seat) {
+  if (view.exploiter_seats?.[seat]) return "（找弱點的 AI）";
+  return view.old_seats[seat] ? "（舊版 AI）" : "";
+}
+
 function drawDetail() {
   const { index, view, step, follow } = detail;
   if (!view) return;
@@ -92,7 +98,7 @@ function drawDetail() {
   const result = step === last ? view.result : null;
   PLACES.forEach((place, seat) => {
     drawSeat($("detail").querySelector(`.seat[data-place=${place}]`), seat, frame, {
-      hand: view, result, name: `${PLAYERS[seat]}${view.old_seats[seat] ? "（舊版 AI）" : ""}`,
+      hand: view, result, name: PLAYERS[seat] + seatNote(view, seat),
     });
     drawRiver($("detail").querySelector(`.river[data-place=${place}]`), seat, frame);
   });

@@ -19,9 +19,11 @@
       <figure><figcaption><h2>對簡單玩家的平均得分</h2><p>每局點數，高於 0 表示贏過對方；每 20 輪測一次</p></figcaption><div class="plot" id="greedy"></div></figure>
       <figure><figcaption><h2>對考官的平均得分</h2><p>每局點數，高於 0 表示贏過對方；平日 17:00 後與週末評測</p>
         <div class="legend"><span><i class="key s1"></i>efficiency</span><span><i class="key s2"></i>winrate</span></div></figcaption><div class="plot" id="examiners"></div></figure>
+      <figure><figcaption><h2>exploiter 對目前版本的平均得分</h2><p>exploiter 專門找目前版本的弱點；明顯高於 0 表示找到了</p></figcaption><div class="plot" id="exploiter"></div></figure>
       <figure><figcaption><h2>學習率</h2><p>依累計局數以餘弦曲線從 3 × 10⁻⁴ 降到 3 × 10⁻⁵，約在 2 月底降完</p></figcaption><div class="plot" id="rate"></div></figure>
     </section>
     <section class="table"><h2>最近 20 輪</h2><table id="recent"></table></section>
+    <section class="table"><h2>對手池</h2><p class="muted" id="pool-note"></p><table id="pool"></table></section>
     <section class="table"><h2>考官評測</h2><table id="evals"></table></section>
   </div>
 </body>

@@ -21,6 +21,9 @@ struct Saved {
     time: f64,
     phase: String,
     old_seats: Vec<[bool; 4]>,
+    /// 舊版的訓練程式沒有這個欄位。
+    #[serde(default)]
+    exploiter_seats: Vec<[bool; 4]>,
     tables: Vec<SavedTable>,
 }
 
@@ -87,6 +90,7 @@ pub struct TableView {
     done: bool,
     hand_number: u32,
     old_seats: [bool; 4],
+    exploiter_seats: [bool; 4],
     #[serde(flatten)]
     hand: HandInfo,
     frames: Vec<Frame>,
@@ -115,6 +119,11 @@ pub fn table(run: &Path, index: usize) -> Result<TableView, String> {
         done: table.0,
         hand_number: table.5 + 1,
         old_seats: saved.old_seats.get(index).copied().unwrap_or_default(),
+        exploiter_seats: saved
+            .exploiter_seats
+            .get(index)
+            .copied()
+            .unwrap_or_default(),
         hand: HandInfo::new(&played.before),
         frames: frames(&played, None),
         result: (played.last().result().is_some()).then(|| ResultView::new(&played)),

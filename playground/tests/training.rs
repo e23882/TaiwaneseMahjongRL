@@ -53,3 +53,18 @@ fn half_written_lines_are_skipped() {
     std::fs::remove_dir_all(&folder).unwrap();
     assert_eq!(data.points.len(), 1);
 }
+
+#[test]
+fn opponent_pool_is_shown_and_half_written_files_are_ignored() {
+    let folder = std::env::temp_dir().join(format!("mahjong-pool-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    assert!(load(&folder).unwrap().pool.is_empty());
+    let pool = json!([{"name": "snapshots/0000001", "hands": 2300, "points": 41.5, "chance": 1.0}]);
+    std::fs::write(folder.join("pool.json"), pool.to_string()).unwrap();
+    let shown = load(&folder).unwrap().pool;
+    std::fs::write(folder.join("pool.json"), "[{\"name\": ").unwrap();
+    let broken = load(&folder).unwrap().pool;
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(shown, pool.as_array().unwrap().clone());
+    assert!(broken.is_empty());
+}

@@ -11,12 +11,12 @@ import numpy as np
 import pytest
 import torch
 
-from mahjong_rl import config, duel, examiners, ppo, storage
+from mahjong_rl import config, duel, examiners, pool, ppo, storage
 from mahjong_rl.compute import Compute, Rest, rest_seconds
 from mahjong_rl.evaluate import pending
 from mahjong_rl.live import Broadcast
 from mahjong_rl.model import Actor, Critic
-from mahjong_rl.rollout import Hand, Step, assign_old_seats, chooser, play
+from mahjong_rl.rollout import EXPLOITER, MAIN, OLD, Hand, Step, assign_seats, chooser, play, steps_for
 from mahjong_rl.serve import answer
 from mahjong_rl.supervise import wanted
 from mahjong_rl.train import Progress, Trainer, advance
@@ -64,7 +64,8 @@ def test_old_version_rows_are_skipped():
 
 
 def test_aborted_matches_are_dropped():
-    steps = play(env.Tables([1, 2], True, 1), chooser(Actor(16, 1), CPU), None, np.zeros((2, 4), bool))
+    turns = play(env.Tables([1, 2], True, 1), {MAIN: chooser(Actor(16, 1), CPU)}, np.zeros((2, 4), np.int8))
+    steps = steps_for(turns, MAIN)
     total = sum(len(s.actions) for s in steps)
     bad = sum((s.tables == 0).sum() for s in steps)
     spoiled = [
@@ -76,9 +77,82 @@ def test_aborted_matches_are_dropped():
 
 
 def test_seat_assignment():
-    counts = assign_old_seats(np.random.default_rng(0), 1000, 0.2, 2).sum(1)
-    assert set(counts) == {0, 2}
-    assert 0.15 < (counts == 2).mean() < 0.25
+    owners = assign_seats(np.random.default_rng(0), 2000, 0.2, 2, 0.5)
+    old, exploiter = (owners == OLD).sum(1), (owners == EXPLOITER).sum(1)
+    assert set(old) == {0, 2} and set(exploiter) == {0, 1}
+    assert not ((old > 0) & (exploiter > 0)).any(), "同一桌不會同時有舊版本與 exploiter"
+    assert 0.15 < (old > 0).mean() < 0.25 and 0.45 < (exploiter > 0).mean() < 0.55
+    assert (assign_seats(np.random.default_rng(1), 100, 0.2, 2, 0.0) != EXPLOITER).all()
+
+
+def test_each_side_learns_only_from_its_own_seats():
+    owners = np.array([[MAIN, EXPLOITER, MAIN, MAIN], [MAIN, OLD, MAIN, OLD]], np.int8)
+    players = {side: chooser(Actor(16, 1), CPU) for side in (MAIN, OLD, EXPLOITER)}
+    turns = play(env.Tables([3, 4], False, 1), players, owners)
+    for side in (MAIN, EXPLOITER):
+        for step in steps_for(turns, side):
+            assert (owners[step.tables[step.learner], step.seats[step.learner]] == side).all()
+            assert len(step.observed.get("planes", ())) == step.learner.sum()
+    assert sum(s.learner.sum() for s in steps_for(turns, EXPLOITER)) > 0
+
+
+def test_scores_are_counted_per_side():
+    owners = np.array([[MAIN, OLD, MAIN, OLD], [MAIN, MAIN, MAIN, EXPLOITER]], np.int8)
+    hands = [
+        Hand(0, 0, 0, 1, 0, 1, 1, False, (120, -120, 0, 0)),
+        Hand(0, 0, 0, 1, 0, 1, 1, True, (999, -999, 0, 0)),  # 中止的將不算
+        Hand(1, 0, 0, 1, 3, 0, 1, False, (-150, 0, 0, 150)),
+    ]
+    assert pool.score(hands, owners, OLD) == (1, 60.0, -60.0)
+    assert pool.score(hands, owners, EXPLOITER) == (1, -50.0, 150.0)
+
+
+def test_pool_prefers_opponents_that_are_hard_to_beat():
+    records = pool.from_metrics([
+        {"opponent": "snapshots/0000001", "opponent_hands": 3000, "opponent_points": 70.0},
+        {"opponent": "snapshots/0000002", "opponent_hands": 3000, "opponent_points": 0.0},
+        {"iteration": 3},
+    ])
+    names = ["snapshots/0000001", "snapshots/0000002", "exploiters/0001"]
+    chances = pool.chances(names, records, temperature=10.0, prior_hands=2000)
+    assert chances.sum() == pytest.approx(1)
+    assert chances[0] < 0.01 and chances[1] == pytest.approx(chances[2])
+    np.testing.assert_allclose(pool.chances(names, records, 0.0, 2000), [1 / 3] * 3)
+    merged = pool.add(records, "snapshots/0000002", 1000, -4.0)
+    assert merged["snapshots/0000002"] == pool.Record(4000, -4000.0)
+    assert records["snapshots/0000002"] == pool.Record(3000, 0.0), "不修改原本的紀錄"
+
+
+def test_pool_names_must_be_known_files(tmp_path):
+    storage.save(tmp_path / "snapshots" / "0000003.pt", {})
+    storage.save(tmp_path / "exploiters" / "0001.pt", {})
+    assert pool.names(tmp_path) == ["snapshots/0000003", "exploiters/0001"]
+    assert pool.path(tmp_path, "exploiters/0001") == tmp_path / "exploiters" / "0001.pt"
+    with pytest.raises(ValueError):
+        pool.path(tmp_path, "../x")
+
+
+def test_exploiter_plays_learns_and_starts_over(tmp_path):
+    cfg = replace(SMALL, selfplay=replace(SMALL.selfplay, exploiter_table_rate=1.0, old_table_rate=0.0, exploiter_hours=1e-9))
+    trainer = Trainer(cfg, tmp_path, CPU, 1)
+    trainer.progress = Progress(stage="match", hands=10**6)
+    record = trainer.iterate()
+    trainer.save()
+    assert record["exploiter_generation"] == 1 and "exploiter_hands" in record
+    assert (tmp_path / "exploiters" / "0001.pt").exists(), "時間到就存起來並重新複製"
+    again = Trainer(cfg, tmp_path, CPU, 1)
+    assert again.exploiter.lineage.generation == 2
+    for a, b in zip(again.exploiter.actor.parameters(), trainer.actor.parameters()):
+        torch.testing.assert_close(a, b)
+
+
+def test_exploiter_stays_away_when_turned_off(tmp_path):
+    trainer = Trainer(SMALL, tmp_path, CPU, 1)
+    trainer.progress = Progress(stage="match")
+    record = trainer.iterate()
+    trainer.save()
+    assert trainer.exploiter is None and "exploiter_points" not in record
+    assert not (tmp_path / "exploiter.pt").exists()
 
 
 def test_illegal_actions_have_no_probability():
@@ -100,6 +174,8 @@ def test_train_saves_and_resumes(tmp_path: Path):
     assert record["decisions"] > 0 and "greedy_points" in record
     assert record["learning_rate"] == ppo.learning_rate(SMALL.ppo, trainer.progress.hands - record["hands"])
     assert len(storage.snapshots(tmp_path)) == 2
+    assert record["opponent"] == "snapshots/0000001" and record["opponent_hands"] > 0
+    assert json.loads((tmp_path / "pool.json").read_text("utf-8"))[0]["name"] == "snapshots/0000001"
     again = Trainer(SMALL, tmp_path, CPU, 1)
     assert again.progress == trainer.progress
     for a, b in zip(again.actor.parameters(), trainer.actor.parameters()):
@@ -185,6 +261,8 @@ def test_config_rejects_mistakes():
         ("light_gpu_percent = 80", "light_gpu_percent = 0"),
         ("final_learning_rate = 3e-5", "final_learning_rate = 3e-3"),
         ("decay_end_hands = 500_000_000", "decay_end_hands = 1"),
+        ("exploiter_table_rate = 0.0", "exploiter_table_rate = 0.9"),
+        ("pool_temperature = 0.0", "pool_temperature = -1.0"),
     ):
         assert old in text
         with pytest.raises(ValueError):
@@ -193,7 +271,7 @@ def test_config_rejects_mistakes():
 
 def test_live_tables_are_written_only_when_watched(tmp_path):
     tables = env.Tables([1, 2], False, 1)
-    live = Broadcast(tmp_path, 7, "match", np.zeros((2, 4), bool))
+    live = Broadcast(tmp_path, 7, "match", np.zeros((2, 4), np.int8))
     live.update(tables)
     assert not (tmp_path / "live.json").exists()
     (tmp_path / "WATCHING").touch()

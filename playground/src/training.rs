@@ -30,6 +30,8 @@ pub struct Training {
     pub points: Vec<Value>,
     pub recent: Vec<Value>,
     pub evals: Vec<Value>,
+    /// 對手池：每個舊版本與 exploiter 的成績與被挑中的機率。
+    pub pool: Vec<Value>,
 }
 
 /// 訓練資料夾；測試時可用環境變數 `MAHJONG_RUN` 指到別處。
@@ -47,7 +49,18 @@ pub fn load(folder: &Path) -> Result<Training, String> {
     let metrics = read(&folder.join("metrics.jsonl"))?;
     let evals = read(&folder.join("eval.jsonl"))?;
     let paused = folder.join("PAUSE").exists();
-    Ok(summarize(metrics, evals, paused, now.as_secs_f64()))
+    let pool = read_pool(&folder.join("pool.json"))?;
+    let summary = summarize(metrics, evals, paused, now.as_secs_f64());
+    Ok(Training { pool, ..summary })
+}
+
+/// 訓練程式每輪整份重寫；還沒有或正在寫入時視為空的。
+fn read_pool(path: &Path) -> Result<Vec<Value>, String> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = std::fs::read_to_string(path).map_err(|e| format!("讀不到對手池：{e}"))?;
+    Ok(serde_json::from_str(&text).unwrap_or_default())
 }
 
 /// 檔案還不存在視為沒有紀錄；寫到一半的最後一行略過。
@@ -88,6 +101,7 @@ pub fn summarize(metrics: Vec<Value>, evals: Vec<Value>, paused: bool, now: f64)
         points: metrics.chunks(size).map(average).collect(),
         recent,
         evals,
+        pool: Vec::new(),
     }
 }
 

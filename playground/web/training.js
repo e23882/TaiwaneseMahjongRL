@@ -98,6 +98,10 @@ function drawCharts(history, evals) {
     label: "學習率隨訓練時數的變化", format: rate, formatX: hours, include: [0],
     empty: "重新啟動訓練後才有紀錄；之前固定為 3.0 × 10⁻⁴",
   });
+  lineChart($("exploiter"), [series("exploiter 平均得分", "exploiter_points")], {
+    label: "exploiter 對目前版本的平均得分", format: points, formatX: hours, reference: even,
+    empty: "還沒開啟：config.toml 的 exploiter_table_rate 大於 0、打整將時才會出現",
+  });
   lineChart($("examiners"), [examiner("efficiency"), examiner("winrate")], {
     label: "對考官的平均得分", format: points, formatX: hours, reference: even, empty: "平日 17:00 後或週末才會開始評測",
   });
@@ -119,6 +123,23 @@ function drawTables(recent, evals) {
     ]), "平日 17:00 後或週末才會開始評測");
 }
 
+/** snapshots/0000541 → 第 541 輪；exploiters/0001 → exploiter 第 1 代。 */
+function opponentName(name) {
+  const [folder, number] = name.split("/");
+  return folder === "exploiters" ? `exploiter 第 ${Number(number)} 代` : `第 ${whole(Number(number))} 輪`;
+}
+
+const POOL_ROWS = 30;
+
+function drawPool(pool) {
+  const rows = [...pool].sort((a, b) => b.chance - a.chance).slice(0, POOL_ROWS);
+  table($("pool"), ["對手", "被挑中機率", "已對打局數", "目前版本每局平均得分"],
+    rows.map((r) => [opponentName(r.name), percent(r.chance), whole(r.hands), r.points == null ? "–" : points(r.points)]),
+    "第一個歷史版本存好後才會有對手");
+  const shown = pool.length > POOL_ROWS ? `，只列機率最高的 ${POOL_ROWS} 個` : "";
+  $("pool-note").textContent = `共 ${pool.length} 個對手${shown}。得分高於 0 表示目前版本贏過對方。`;
+}
+
 async function refresh() {
   try {
     const response = await fetch("/api/training");
@@ -130,6 +151,7 @@ async function refresh() {
     // 正在看圖上的數值時先不重畫，避免提示跳掉
     if (!document.querySelector(".plot:hover, .plot :focus")) drawCharts(data.points, data.evals);
     drawTables(data.recent, data.evals);
+    drawPool(data.pool);
   } catch (error) {
     $("notice").textContent = error instanceof TypeError
       ? "連不到 playground，畫面停在上次的資料。訓練本身不受影響。"

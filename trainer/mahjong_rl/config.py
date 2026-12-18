@@ -36,6 +36,10 @@ class SelfPlay:
     switch_window: int
     old_table_rate: float
     old_seats: int
+    pool_temperature: float
+    pool_prior_hands: int
+    exploiter_table_rate: float
+    exploiter_hours: float
 
 
 @dataclass(frozen=True)
@@ -110,8 +114,14 @@ def parse(text: str) -> Config:
         raise ValueError("final_learning_rate 必須大於 0，且不大於 learning_rate")
     if not 0 <= ppo.decay_start_hands < ppo.decay_end_hands:
         raise ValueError("decay_start_hands 必須小於 decay_end_hands")
-    if not 0 <= config.selfplay.old_seats <= 3:
+    selfplay = config.selfplay
+    if not 0 <= selfplay.old_seats <= 3:
         raise ValueError("old_seats 必須是 0 到 3，至少留一家給目前版本")
+    rates = (selfplay.old_table_rate, selfplay.exploiter_table_rate)
+    if min(rates) < 0 or sum(rates) > 1:
+        raise ValueError("old_table_rate 與 exploiter_table_rate 不可為負，合計不可超過 1")
+    if selfplay.pool_temperature < 0 or selfplay.pool_prior_hands < 0 or selfplay.exploiter_hours <= 0:
+        raise ValueError("pool_temperature、pool_prior_hands 不可為負，exploiter_hours 必須大於 0")
     return config
 
 

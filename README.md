@@ -122,6 +122,11 @@ python -m venv .venv
 - **兩個階段**：先打隨機莊家與連莊數的單局；流局率連續 5 輪平均低於 35% 後改打整將。
   因為完全隨機的玩家有 99% 流局，直接打整將會全部因連莊超過 20 次而作廢。
 - **對手**只有自己的目前版本與歷史版本。`efficiency`、`winrate` 和內建的簡單玩家只用來評測。
+- **對手池**：每輪挑一個歷史版本（或退役的 exploiter），讓它坐部分牌桌的 2 家。訓練對局本身就會統計目前版本對每個對手的成績，
+  `pool_temperature` 大於 0 時，越難贏的對手越常被挑中。成績與機率寫在 `runs/main/pool.json`，狀態頁有表格。
+- **Exploiter**：從目前版本複製出來、只為了贏目前版本而訓練的對手，坐部分整將的 1 家，用來找出目前版本的弱點；
+  目前版本也在同桌學習修補。每訓練 `exploiter_hours` 小時就存進對手池（`runs/main/exploiters`），再從最新的目前版本重新複製。
+  `exploiter_table_rate` 為 0 時不使用。
 - **中止的將**整將都不拿去訓練。
 - **學習率排程**：依累計局數以餘弦曲線從 3 × 10⁻⁴ 降到 3 × 10⁻⁵（500 萬局起、5 億局止，約在 2027 年 2 月底降完），
   前期幾乎不降。設定在 `trainer/config.toml` 的 `[ppo]`；重新啟動訓練後生效。
@@ -130,6 +135,7 @@ python -m venv .venv
 | --- | --- |
 | `model.py` | 出牌網路與評分網路 |
 | `rollout.py`、`ppo.py`、`train.py` | 自我對弈、更新網路、訓練主迴圈 |
+| `pool.py`、`exploiter.py` | 對手池的成績與挑選、exploiter |
 | `duel.py`、`examiners.py`、`evaluate.py` | 評測與考官 |
 | `supervise.py`、`limits.py`、`compute.py` | 時段、CPU 與顯示卡用量 |
 
