@@ -20,9 +20,9 @@ switch_draw_rate = 0.35        # 最近幾輪的流局率低於此值，就改�
 switch_window = 5
 old_table_rate = 0.2           # 讓舊版本上桌的比例
 old_seats = 2                  # 這些桌中由舊版本坐的家數
-pool_temperature = 0.0         # 對手池挑選：0 為平均挑選；大於 0 時偏向難贏的對手，越小越偏（建議 10）
+pool_temperature = 10.0        # 對手池挑選：0 為平均挑選；大於 0 時偏向難贏的對手，越小越偏（建議 10）
 pool_prior_hands = 2000        # 估計成績時先當作已打平這麼多局，避免少數幾局就下定論
-exploiter_table_rate = 0.0     # 整將中由 exploiter 坐 1 家的牌桌比例；0 為不使用（建議 0.5）
+exploiter_table_rate = 0.5     # 整將中由 exploiter 坐 1 家的牌桌比例；0 為不使用（建議 0.5）
 exploiter_hours = 12           # exploiter 每訓練這麼久，就存進對手池並重新複製
 
 [ppo]

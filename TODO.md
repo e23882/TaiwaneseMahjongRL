@@ -21,8 +21,9 @@
 
 ## 訓練
 
-- [ ] 2026-12-21（週一）檢查成績：對考官的平均得分仍在每局 +5 點以內，就依序考慮調低學習率、增加舊版本上桌比例、加大模型（加大模型要從頭練）
-- [ ] 2026-12-21 看完成績後開啟對手池偏重挑選與 exploiter：`config.toml` 改 `pool_temperature = 10`、`exploiter_table_rate = 0.5`，再暫停並繼續訓練
+- [x] 2026-12-21（週一）檢查成績：第 2404 輪前後 10 次平均，對 efficiency 每局 +9.7、對 winrate +1.7（自 12-18 起停在 +1～3）。使用者決定先不調學習率（KL 僅約 0.002），改開對手池與 exploiter
+- [x] 2026-12-21 07:50 已開啟對手池偏重挑選與 exploiter（`pool_temperature = 10`、`exploiter_table_rate = 0.5`），重啟後首輪約慢 15%
+- [ ] 2026-12-23 左右檢查開啟後的成績：對 winrate 是否突破每局 +5；沒有再依序考慮增加舊版本上桌比例、加大模型
 - [ ] 視需要更新 repo 裡的 `models/latest.pt` 與 `models/latest.json`
 
 ## 其他
