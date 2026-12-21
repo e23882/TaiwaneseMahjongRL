@@ -21,6 +21,8 @@ cargo test
 cargo run --release --bin selfplay -- stats 50000 greedy   # 對打統計與速度
 ```
 
+建置過後，平常可直接雙擊根目錄的 `playground.cmd` 啟動網站並開啟瀏覽器；關掉該視窗網站就停，訓練不受影響。
+
 ## 規則
 
 台數在 [`engine/rules.toml`](engine/rules.toml)，底 100、一台 20，不封頂。
