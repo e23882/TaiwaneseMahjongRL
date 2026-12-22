@@ -23,7 +23,8 @@
 
 - [x] 2026-12-21（週一）檢查成績：第 2404 輪前後 10 次平均，對 efficiency 每局 +9.7、對 winrate +1.7（自 12-18 起停在 +1～3）。使用者決定先不調學習率（KL 僅約 0.002），改開對手池與 exploiter
 - [x] 2026-12-21 07:50 已開啟對手池偏重挑選與 exploiter（`pool_temperature = 10`、`exploiter_table_rate = 0.5`），重啟後首輪約慢 15%
-- [ ] 2026-12-23 左右檢查開啟後的成績：對 winrate 是否突破每局 +5；沒有再依序考慮增加舊版本上桌比例、加大模型
+- [x] 2026-12-23 檢查開啟後的成績：對 winrate 仍停在每局 +2.4（efficiency +9.2），exploiter 第 3、4 代每局約 −0.5，找不到弱點。使用者決定 `old_table_rate` 0.2 → 0.4
+- [ ] 2026-12-25 左右檢查調高舊版本比例後的成績：對 winrate 仍在 +5 內，就只剩加大模型（要從頭練）
 - [ ] 視需要更新 repo 裡的 `models/latest.pt` 與 `models/latest.json`
 
 ## 其他
