@@ -102,7 +102,8 @@ AI 用 CPU 出牌，不佔訓練的顯示卡；需要先裝好 `trainer/.venv`�
 
 - `tools/analyze_ai.py`：AI 坐一家、三家 `efficiency`，與 `efficiency` 自己坐同一家比較防守、吃碰、槓、胡牌等行為。
 - `tools/analyze_tiles.py`：AI 對各類牌的留丟傾向，以及字牌外面剩幾張時的取捨。
-- `tools/probe_tenpai.py`：用線性探針讀 AI 內部對「各家是否聽牌」的判斷，並打亂各種線索看影響。
+- `tools/probe_tenpai.py`：用線性探針讀 AI 內部對「各家是否聽牌」的判斷，並逐一打亂 14 類線索看影響。
+- `tools/ablate_inputs.py`：AI 對 `efficiency` 實戰時逐一遮住 17 類輸入資訊，量少贏多少點、胡牌率與放槍率的變化。
 
 判斷危險牌與聽牌時用 oracle（別家真正的手牌），只供分析，AI 出牌時看不到。
 - i7-13700 單執行緒約每秒 49 萬次決策（貪婪玩家，含它自己計算向聽數的時間）。

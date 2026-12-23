@@ -125,14 +125,23 @@ class Probe:
 
 
 def cue_groups(k: int) -> dict[str, tuple[list[int], list[int]]]:
-    """第 k 個對手（0 下家、1 對家、2 上家）的各種線索：（平面編號、純量編號）。"""
+    """第 k 個對手（0 下家、1 對家、2 上家）的各種線索，以及全桌共用的線索：（平面編號、純量編號）。"""
     base = SEAT_BASE + (k + 1) * SEAT_PLANES
     return {
-        "吃碰槓（哪些牌、幾次）": ([base, base + 1], [11 + k + 1, 15 + k]),
-        "捨牌內容（打過哪些牌）": ([base + 2, base + 4], []),
-        "捨牌順序（什麼時候打的）": ([base + 3], []),
-        "過水牌（上次出牌後沒胡的牌）": ([base + 5], []),
-        "花牌": ([], [18 + k + 1]),
+        "這家吃碰槓的次數": ([], [11 + k + 1]),
+        "這家吃碰了哪些牌": ([base], []),
+        "這家碰槓的是哪張牌": ([base + 1], []),
+        "這家暗槓幾次": ([], [15 + k]),
+        "這家打過哪些牌": ([base + 2], []),
+        "這家被吃碰走的捨牌": ([base + 4], []),
+        "這家的捨牌順序": ([base + 3], []),
+        "這家的過水牌": ([base + 5], []),
+        "這家的花牌": ([], [18 + k + 1]),
+        "牌牆剩幾張": ([], [1]),
+        "每種牌還剩幾張沒出現": ([8, 9, 10, 11], []),
+        "莊家與連莊數": ([], [2, 3, 4, 5, 6]),
+        "圈風與門風": ([6, 7], [7, 8, 9, 10]),
+        "自己的手牌與向聽": ([0, 1, 2, 3, 12, 13, 14, 15], [0]),
     }
 
 
@@ -192,11 +201,10 @@ def probe(args: argparse.Namespace) -> None:
             "這家聽牌時 AI 打危險牌機率": round(danger_mass(probs_test, test["danger"][:, k], y_test), 4),
         }
     importance: dict[str, dict] = {}
-    groups = list(cue_groups(0)) + ["牌牆剩幾張（全桌共用）"]
-    for group in groups:
+    for group in cue_groups(0):
         rows = {}
         for k, name in enumerate(OPPONENTS):
-            planes, scalars = ([], [1]) if group.startswith("牌牆") else cue_groups(k)[group]
+            planes, scalars = cue_groups(k)[group]
             p, s = shuffled(test, planes, scalars, rng)
             feats, probs = forward(actor, p, s, test["mask"])
             y = test["tenpai"][:, k]
